@@ -16,7 +16,7 @@ export const FIELDS: Record<Screen, [key: string, label: string, min: Level][]> 
     ['shot_notes', 'Per-shot notes', 'full'], ['exclusion_reason', 'Exclusion reasons', 'full'],
   ],
   analyze: [
-    ['leaderboard', 'Best-load leaderboard', 'essential'], ['nodes', 'Ladders & nodes', 'essential'], ['insights', 'Component insights', 'essential'], ['col_avg', 'Avg velocity', 'essential'], ['col_sd', 'SD', 'essential'], ['col_es', 'ES', 'essential'], ['col_group', 'Group size', 'essential'],
+    ['leaderboard', 'Best-load leaderboard', 'essential'], ['nodes', 'Ladders: nodes & accuracy', 'essential'], ['insights', 'Component insights', 'essential'], ['col_avg', 'Avg velocity', 'essential'], ['col_sd', 'SD', 'essential'], ['col_es', 'ES', 'essential'], ['col_group', 'Group size', 'essential'],
     ['trends', 'Trend chart', 'expanded'], ['table', 'Per-string table', 'expanded'],
     ['filters', 'Extra filters', 'full'], ['export', 'CSV export', 'full'],
   ],

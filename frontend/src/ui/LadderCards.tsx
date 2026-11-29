@@ -1,7 +1,7 @@
 import { useState } from 'react';
-import { ResponsiveContainer, ComposedChart, Line, XAxis, YAxis, Tooltip, CartesianGrid, ReferenceArea, ReferenceDot } from 'recharts';
+import { ResponsiveContainer, ComposedChart, Line, Bar, XAxis, YAxis, Tooltip, CartesianGrid, ReferenceArea, ReferenceDot } from 'recharts';
 import type { Component, Rifle } from '../data/db';
-import { type Ladder, type CompInsight, compName } from '../lib/insights';
+import { type Ladder, type Step, type CompInsight, compName } from '../lib/insights';
 import { vel, velSd, velLabel } from '../lib/stats';
 import type { Settings } from '../lib/settings';
 
@@ -10,23 +10,41 @@ const range = (a: number, b: number) => (a === b ? `${a} gr` : `${a}–${b} gr`)
 
 export function LadderCards({ ladders, comps, rifles, s }: { ladders: Ladder[]; comps: Component[]; rifles: Rifle[]; s: Settings }) {
   if (!ladders.length) return <p className="muted">No charge ladders yet. A ladder is 4 or more charges of the same load (same rifle, bullet, powder, primer, brass and seating depth). Record each charge as its own load and string.</p>;
-  return <>{ladders.map((l) => <LadderCard key={l.key} l={l} comps={comps} rifle={rifles.find((r) => r.id === l.rifleId)} s={s} startOpen={ladders.length <= 2} />)}</>;
+  return <>{ladders.map((l) => <LadderCard key={l.key + (ladders.length <= 2 ? ":open" : "")} l={l} comps={comps} rifle={rifles.find((r) => r.id === l.rifleId)} s={s} startOpen={ladders.length <= 2} />)}</>;
 }
 
 function LadderCard({ l, comps, rifle, s, startOpen }: { l: Ladder; comps: Component[]; rifle?: Rifle; s: Settings; startOpen: boolean }) {
   const [open, setOpen] = useState(startOpen);
   const c = (id?: string) => (id ? compName(comps, id) : undefined);
   const first = l.steps[0], last = l.steps[l.steps.length - 1];
-  const shotsPer = l.singleShot ? '1 shot each' : `${Math.min(...l.steps.map((x) => x.n))}–${Math.max(...l.steps.map((x) => x.n))} shots each`;
+  const nMin = Math.min(...l.steps.map((x) => x.n)), nMax = Math.max(...l.steps.map((x) => x.n));
+  const shotsPer = l.singleShot ? '1 shot each' : nMin === nMax ? `${nMin} shots each` : `${nMin}–${nMax} shots each`;
   const k = s.velocityUnit === 'mps' ? 0.3048 : 1;
-  const data = l.steps.map((x) => ({ charge: x.charge, v: x.avg * k, sd: x.sd }));
+  // Accuracy in the user's group unit.
+  const gU = s.groupUnit === 'mil' ? 'mil' : s.groupUnit === 'in' ? 'in' : 'MOA';
+  const gv = (x: Step) => (s.groupUnit === 'in' ? x.groupIn : x.groupMoa === undefined ? undefined : s.groupUnit === 'mil' ? x.groupMoa * 0.2909 : x.groupMoa);
+  const gTxt = (x?: number) => (x === undefined ? '—' : gU === 'in' ? `${x.toFixed(3)}"` : `${x.toFixed(2)} ${gU}`);
+  const withG = l.steps.filter((x) => gv(x) !== undefined);
+  const hasG = withG.length > 0;
+  const data = l.steps.map((x) => ({ charge: x.charge, v: x.avg * k, sd: x.sd, g: gv(x) }));
   const top = l.nodes[0];
+  const inNode = (c: number) => l.nodes.some((nd) => nd.from <= c && c <= nd.to);
+  const avgG = (xs: Step[]) => { const v = xs.map(gv).filter((z): z is number => z !== undefined); return v.length ? v.reduce((a, b) => a + b, 0) / v.length : undefined; };
+  const gIn = avgG(withG.filter((x) => inNode(x.charge))), gOut = avgG(withG.filter((x) => !inNode(x.charge)));
+  // Accuracy window: 3 neighboring charges with the smallest average group (the idea behind OCW).
+  let accWin: { from: number; to: number; g: number } | undefined;
+  for (let i = 0; i + 2 < l.steps.length; i++) {
+    const w = l.steps.slice(i, i + 3); if (w.some((x) => gv(x) === undefined)) continue;
+    const g = avgG(w)!; if (!accWin || g < accWin.g) accWin = { from: w[0].charge, to: w[2].charge, g };
+  }
+  const overlap = (a?: { from: number; to: number }, b?: { from: number; to: number }) => !!a && !!b && a.from <= b.to && b.from <= a.to;
+  const bestG = l.bestGroup;
   const per01 = l.slope / 10;
   return (
     <div className="card ladder">
       <button className="ladder-head" onClick={() => setOpen(!open)} aria-expanded={open}>
         <span className="row"><b>{[c(l.load.powder_id), c(l.load.bullet_id)].filter(Boolean).join(' · ') || l.load.name}</b><span className="pill">{l.steps.length} charges {open ? '▴' : '▾'}</span></span>
-        {!open && <span className="muted small">{[rifle?.name, range(first.charge, last.charge), top ? `node ${range(top.from, top.to)}` : 'no clear node', l.bestSd && `lowest SD ${l.bestSd.charge} gr`].filter(Boolean).join(' · ')}</span>}
+        {!open && <span className="muted small">{[rifle?.name, range(first.charge, last.charge), top ? `node ${range(top.from, top.to)}` : 'no clear node', bestG ? `tightest ${bestG.charge} gr (${gTxt(gv(bestG))})` : 'no groups', l.bestSd && `lowest SD ${l.bestSd.charge} gr`].filter(Boolean).join(' · ')}</span>}
       </button>
       {open && <>
       <div className="muted small">{[rifle?.name, l.load.cartridge, c(l.load.primer_id), c(l.load.case_id)].filter(Boolean).join(' · ')}</div>
@@ -35,23 +53,42 @@ function LadderCard({ l, comps, rifle, s, startOpen }: { l: Ladder; comps: Compo
         <ResponsiveContainer width="100%" height={220}>
           <ComposedChart data={data} margin={{ top: 10, right: 12, bottom: 4, left: 0 }}>
             <CartesianGrid strokeDasharray="3 3" stroke="var(--line)" />
-            <XAxis type="number" dataKey="charge" domain={['dataMin', 'dataMax']} stroke="var(--muted)" tickFormatter={(x) => `${x}`} />
-            <YAxis domain={['auto', 'auto']} stroke="var(--muted)" width={48} />
-            <Tooltip formatter={(v: any, n: any) => [typeof v === 'number' ? v.toFixed(n === 'sd' ? 1 : 0) : v, n === 'v' ? `Avg ${velLabel(s)}` : 'SD']} labelFormatter={(x) => `${x} gr`} />
-            {l.nodes.map((nd, i) => <ReferenceArea key={i} x1={nd.from} x2={nd.to} fill="var(--ok, #3fb950)" fillOpacity={i === 0 ? 0.25 : 0.12} />)}
-            {l.steepest && <ReferenceArea x1={l.steepest.from} x2={l.steepest.to} fill="var(--warn, #d29922)" fillOpacity={0.12} />}
-            <Line type="linear" dataKey="v" stroke="var(--accent)" strokeWidth={2} dot={{ r: 3 }} isAnimationActive={false} />
-            {l.bestSd && <ReferenceDot x={l.bestSd.charge} y={l.bestSd.avg * k} r={6} fill="none" stroke="var(--accent)" strokeWidth={2} />}
+            <XAxis type="number" dataKey="charge" domain={['dataMin', 'dataMax']} padding={{ left: 10, right: 10 }} stroke="var(--muted)" tickFormatter={(x) => `${x}`} />
+            <YAxis yAxisId="v" domain={['auto', 'auto']} stroke="var(--muted)" width={44} />
+            {hasG && <YAxis yAxisId="g" orientation="right" domain={[0, 'auto']} stroke="var(--muted)" width={36} tickFormatter={(x) => (gU === 'in' ? x.toFixed(1) : x.toFixed(1))} />}
+            <Tooltip formatter={(v: any, n: any) => [typeof v === 'number' ? (n === 'g' ? gTxt(v) : v.toFixed(n === 'sd' ? 1 : 0)) : v, n === 'v' ? `Avg ${velLabel(s)}` : n === 'g' ? 'Group' : 'SD']} labelFormatter={(x) => `${x} gr`} />
+            {l.nodes.map((nd, i) => <ReferenceArea key={i} yAxisId="v" x1={nd.from} x2={nd.to} fill="var(--ok, #3fb950)" fillOpacity={i === 0 ? 0.25 : 0.12} />)}
+            {l.steepest && <ReferenceArea yAxisId="v" x1={l.steepest.from} x2={l.steepest.to} fill="var(--warn, #d29922)" fillOpacity={0.12} />}
+            {hasG && <Bar yAxisId="g" dataKey="g" fill="#58a6ff" fillOpacity={0.55} barSize={10} isAnimationActive={false} />}
+            <Line yAxisId="v" type="linear" dataKey="v" stroke="var(--accent)" strokeWidth={2} dot={{ r: 3 }} isAnimationActive={false} />
+            {l.bestSd && <ReferenceDot yAxisId="v" x={l.bestSd.charge} y={l.bestSd.avg * k} r={6} fill="none" stroke="var(--accent)" strokeWidth={2} />}
           </ComposedChart>
         </ResponsiveContainer>
       </div>
+      <div className="legend small"><span><i style={{ background: 'var(--accent)' }} />Velocity</span>{hasG && <span><i style={{ background: '#58a6ff' }} />Group size ({gU})</span>}<span><i style={{ background: 'var(--ok)' }} />Node</span><span><i style={{ background: 'var(--warn)' }} />Biggest jump</span></div>
+      <table className="table ladder-table">
+        <thead><tr><th>Charge</th><th>Avg</th><th>SD</th><th>Group</th><th></th></tr></thead>
+        <tbody>{l.steps.map((x) => (
+          <tr key={x.charge} className={inNode(x.charge) ? 'in-node' : ''}>
+            <td>{x.charge}</td><td>{vel(x.avg, s)}</td><td>{x.sd === undefined ? '—' : velSd(x.sd, s)}</td><td>{gTxt(gv(x))}</td>
+            <td><span className="tags">{inNode(x.charge) && <span className="pill ok">node</span>}{bestG?.charge === x.charge && <span className="pill">tightest</span>}{l.bestSd?.charge === x.charge && <span className="pill">low SD</span>}</span></td>
+          </tr>))}</tbody>
+      </table>
+      <h4>Accuracy</h4>
+      <ul className="insights">
+        {!hasG && <li className="muted">No group sizes recorded on this ladder. Add the group size to each string to compare accuracy against the nodes.</li>}
+        {bestG && <li><span className="pill">Tightest group</span> {bestG.charge} gr: {gTxt(gv(bestG))}{bestG.groupIn !== undefined && gU !== 'in' && ` (${bestG.groupIn.toFixed(3)}" at ${bestG.dist ?? '?'} yd)`}, {inNode(bestG.charge) ? <b>inside a velocity node</b> : 'outside the velocity nodes'}.</li>}
+        {accWin && withG.length >= 4 && <li><span className="pill">Best accuracy window</span> {range(accWin.from, accWin.to)}: groups averaged {gTxt(accWin.g)} across 3 neighboring charges{l.nodes.length ? (l.nodes.some((nd) => overlap(nd, accWin)) ? ', and it overlaps a velocity node.' : ', but it does not overlap a velocity node.') : '.'}</li>}
+        {gIn !== undefined && gOut !== undefined && <li><span className={`pill ${gIn < gOut ? 'ok' : 'warn'}`}>{gIn < gOut ? 'Nodes shot tighter' : 'Nodes not tighter'}</span> Groups averaged {gTxt(gIn)} inside nodes vs {gTxt(gOut)} outside.</li>}
+        {hasG && withG.length < l.steps.length && <li className="muted small">{l.steps.length - withG.length} of {l.steps.length} charges have no group size.</li>}
+      </ul>
+      <h4>Velocity</h4>
       <ul className="insights">
         {l.nodes.length ? l.nodes.map((nd, i) => (
           <li key={i}><span className="pill ok">{i === 0 ? 'Flattest node' : `Node ${i + 1}`}</span> {range(nd.from, nd.to)} (center {nd.center} gr): velocity moved only {vel(nd.spread * k, s)} {velLabel(s)} across {nd.steps} charges, {g2(nd.perGrain / Math.max(l.slope, 1) * 100)}% of this ladder's usual rate.</li>
         )) : l.flattest && <li><span className="pill">No clear node</span> Flattest stretch is {range(l.flattest.from, l.flattest.to)} ({vel(l.flattest.spread * k, s)} {velLabel(s)}), which isn't flat enough compared with the rest of the ladder.</li>}
         {l.steepest && <li><span className="pill warn">Biggest jump</span> {range(l.steepest.from, l.steepest.to)}: {vel(l.steepest.spread * k, s)} {velLabel(s)} change. Charges here are the most sensitive to small powder variations.</li>}
         {l.bestSd && <li><span className="pill">Lowest SD</span> {l.bestSd.charge} gr: SD {velSd(l.bestSd.sd, s)} {velLabel(s)} over {l.bestSd.n} shots{l.bestSd.es !== undefined && `, ES ${vel(l.bestSd.es * k, s)}`}.</li>}
-        {l.bestGroup && <li><span className="pill">Tightest group</span> {l.bestGroup.charge} gr: {l.bestGroup.groupMoa!.toFixed(2)} MOA{l.bestGroup.groupIn !== undefined && ` (${l.bestGroup.groupIn.toFixed(3)}" at ${l.bestGroup.dist ?? '?'} yd)`}.</li>}
         {top && l.bestSd && top.from <= l.bestSd.charge && l.bestSd.charge <= top.to && <li><span className="pill ok">Agrees</span> The lowest-SD charge sits inside the flattest node.</li>}
         {l.singleShot && <li className="muted small">One shot per charge: one bad shot can create or hide a node. Confirm a node with 5+ shot strings before trusting it.</li>}
       </ul>

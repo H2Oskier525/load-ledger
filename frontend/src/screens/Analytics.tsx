@@ -137,8 +137,8 @@ export default function Analytics() {
       </section>}
 
       {show('nodes') && cur === 'ladders' && <section>
-        <h3>Ladders &amp; nodes</h3>
-        <p className="muted small">Green bands are flat spots (nodes) where velocity barely changes as charge rises; amber is the steepest jump. The circled point is the lowest-SD charge.</p>
+        <h3>Ladders: nodes &amp; accuracy</h3>
+        <p className="muted small">Each ladder compares velocity nodes (green, where velocity barely changes as charge rises) with group size at every charge (blue bars). Tap a ladder to open it.</p>
         <ErrorBoundary label="Ladders & nodes"><LadderCards ladders={ladders} comps={comps} rifles={rifles} s={s} /></ErrorBoundary>
       </section>}
 
