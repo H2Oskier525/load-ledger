@@ -7,6 +7,9 @@ import { useSettings, useDetail } from '../lib/settings';
 import { ViewSwitch } from '../ui/ViewSwitch';
 import { componentLabel } from '../ui/ComponentPicker';
 import { canonicalCartridge } from '../catalog/catalog';
+import { findLadders, componentInsights } from '../lib/insights';
+import { LadderCards, ComponentInsights } from '../ui/LadderCards';
+import { SampleDataButton } from '../ui/SampleData';
 
 const METRICS = { avg: 'Avg velocity', sd: 'SD', es: 'ES', moa: 'Group size' } as const;
 const XS = { powder_charge_grains: 'Charge (gr)', bullet_jump_inches: 'Jump (in)', base_to_ogive_inches: 'CBTO (in)', case_firing_count: 'Case firings' } as const;
@@ -52,6 +55,9 @@ export default function Analytics() {
     }).sort((a, b) => (rank === 'sd' ? (a.sd ?? 1e9) - (b.sd ?? 1e9) : (a.groupMoa ?? 1e9) - (b.groupMoa ?? 1e9)));
   }, [rows, rank]);
 
+  const ladders = useMemo(() => findLadders(rows), [rows]);
+  const compIns = useMemo(() => componentInsights(rows), [rows]);
+
   const data = rows.map((r) => ({ x: r.load?.[x], y: r[y], name: r.load?.name })).filter((d) => d.x != null && d.y != null);
   const carts = [...new Set(loads.map((l) => canonicalCartridge(l.cartridge)).filter(Boolean))] as string[];
   const powders = comps.filter((c) => c.type === 'powder'), bullets = comps.filter((c) => c.type === 'bullet');
@@ -66,6 +72,7 @@ export default function Analytics() {
     <div className="stack">
       <h2>Analyze</h2>
       <ViewSwitch screen="analyze" />
+      {!strings.length && <div className="card"><b>No range data yet</b><p className="muted small">Load published test results to see how Analyze highlights nodes, SD, groups and component effects.</p><SampleDataButton /></div>}
       <div className="grid2">
         <select value={rifle} onChange={(e) => setRifle(e.target.value)}><option value="">All rifles</option>{rifles.map((r) => <option key={r.id} value={r.id}>{r.name}</option>)}</select>
         <select value={cart} onChange={(e) => setCart(e.target.value)}><option value="">All cartridges</option>{carts.map((c) => <option key={c}>{c}</option>)}</select>
@@ -92,6 +99,17 @@ export default function Analytics() {
             <div className="row"><b>{i === 0 ? 'Current leader · ' : `${i + 1}. `}{l.load.name}</b><span className={`pill ${cls}`}>{c}</span></div>
             <div className="stats"><span>{l.n} shots / {l.strings} strings</span><span>Avg {vel(l.avg, s)} {velLabel(s)}</span><span>SD {velSd(l.sd, s)}</span><span>ES {vel(l.es, s)}</span><span>{s.groupUnit === 'in' ? group(l.groupIn, l.dist, s) : s.groupUnit === 'mil' ? `${l.groupMoa !== undefined ? (l.groupMoa * 0.2909).toFixed(2) : '—'} mil` : `${l.groupMoa?.toFixed(2) ?? '—'} MOA`} avg</span></div>
           </div>); })}
+      </section>}
+
+      {show('nodes') && <section>
+        <h3>Ladders &amp; nodes</h3>
+        <p className="muted small">Green bands are flat spots (nodes) where velocity barely changes as charge rises; amber is the steepest jump. The circled point is the lowest-SD charge.</p>
+        <LadderCards ladders={ladders} comps={comps} rifles={rifles} s={s} />
+      </section>}
+
+      {show('insights') && <section>
+        <h3>Component insights</h3>
+        <ComponentInsights items={compIns} comps={comps} s={s} />
       </section>}
 
       {(show('trends') || show('table')) && <>

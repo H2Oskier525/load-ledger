@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { FieldManager } from '../ui/FieldManager';
+import { SampleDataButton } from '../ui/SampleData';
 import { Link } from 'react-router-dom';
 import { useLiveQuery } from 'dexie-react-hooks';
 import { useSettings, type Settings as S } from '../lib/settings';
@@ -87,6 +88,11 @@ export default function Settings() {
         <label className="setting"><span>Planned shots per string</span><input type="number" inputMode="numeric" value={s.defaultShotsPerString} onChange={(e) => set({ defaultShotsPerString: Number(e.target.value) || 0 })} /></label>
         <Toggle k="keepScreenAwake" label="Keep screen on at the range" hint="While a session or string is open" />
         <Toggle k="confirmDeletes" label="Ask before deleting" />
+      </section>
+
+      <section className="card"><h3>Sample data</h3>
+        <p className="muted small">Real results published by other shooters (ladders, 30-shot samples, primer tests). Use it to see how Analyze finds nodes, lowest SD, tightest groups and component effects.</p>
+        <SampleDataButton showSources />
       </section>
 
       <section className="card"><h3>My data</h3>
