@@ -1,4 +1,5 @@
 import { useMemo, useState } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import { useLiveQuery } from 'dexie-react-hooks';
 import { ResponsiveContainer, ScatterChart, Scatter, XAxis, YAxis, Tooltip, CartesianGrid } from 'recharts';
 import { db, alive } from '../data/db';
@@ -25,12 +26,22 @@ export default function Analytics() {
   const comps = alive(useLiveQuery(() => db.components.toArray()));
   const { s } = useSettings();
   const { at, show } = useDetail('analyze');
-  const [rifle, setRifle] = useState(''); const [cart, setCart] = useState('');
+  const [params] = useSearchParams();
+  const [rifle, setRifle] = useState(params.get('rifle') || ''); const [cart, setCart] = useState('');
+  const [q, setQ] = useState(params.get('q') || '');
+  const [focus, setFocus] = useState(params.get('session') || ''); // a range session id, or '' for everything
+  const [tab, setTab] = useState<'' | 'best' | 'ladders' | 'parts' | 'trends'>('');
+  const [allLeaders, setAllLeaders] = useState(false);
   const [f2, setF2] = useState({ powder: '', bullet: '', brass: '', min: '', max: '', dist: '' });
   const [y, setY] = useState<keyof typeof METRICS>('sd');
   const [x, setX] = useState<keyof typeof XS>('powder_charge_grains');
   const [rank, setRank] = useState<'sd' | 'group'>('sd');
   const brandOf = (id?: string) => comps.find((c) => c.id === id)?.manufacturer || componentLabel(comps.find((c) => c.id === id));
+
+  const latest = useMemo(() => [...sessions].sort((a, b) => (b.session_date || '').localeCompare(a.session_date || '') || (b.created_at || '').localeCompare(a.created_at || ''))
+    .find((z) => strings.some((f) => f.range_session_id === z.id)), [sessions, strings]);
+  const words = q.toLowerCase().split(/\s+/).filter(Boolean);
+  const name = (id?: string) => { const c = comps.find((z) => z.id === id); return c ? `${c.manufacturer || ''} ${c.product_name}` : ''; };
 
   const rows = useMemo(() => strings.map((f) => {
     const load = loads.find((l) => l.id === f.load_recipe_id);
@@ -42,7 +53,13 @@ export default function Analytics() {
   }).filter((r) => r.load && (!rifle || r.rifleId === rifle) && (!cart || canonicalCartridge(r.load.cartridge) === cart)
     && (!f2.powder || r.load.powder_id === f2.powder) && (!f2.bullet || r.load.bullet_id === f2.bullet) && (!f2.brass || brandOf(r.load.case_id) === f2.brass)
     && (!f2.min || (r.load.powder_charge_grains ?? -1) >= Number(f2.min)) && (!f2.max || (r.load.powder_charge_grains ?? 1e9) <= Number(f2.max))
-    && (!f2.dist || r.f.target_distance_yards === Number(f2.dist))), [strings, shots, loads, rifle, cart, sessions, s, f2, comps]);
+    && (!f2.dist || r.f.target_distance_yards === Number(f2.dist))
+    && (!focus || r.f.range_session_id === focus)
+    && (!words.length || (() => {
+      const ses = sessions.find((z) => z.id === r.f.range_session_id);
+      const hay = [r.load!.name, r.load!.cartridge, r.load!.powder_charge_grains, rifles.find((z) => z.id === r.rifleId)?.name, name(r.load!.powder_id), name(r.load!.bullet_id), name(r.load!.primer_id), name(r.load!.case_id), r.f.label, ses?.range_name, ses?.location, ses?.session_date].join(' ').toLowerCase();
+      return words.every((w) => hay.includes(w));
+    })())), [strings, shots, loads, rifle, cart, sessions, s, f2, comps, focus, q, rifles]);
 
   // Per-load summary: all shots across strings combined.
   const leaders = useMemo(() => {
@@ -59,6 +76,12 @@ export default function Analytics() {
   const ladders = useMemo(() => { try { return findLadders(rows); } catch (e) { console.error('findLadders', e); return []; } }, [rows]);
   const compIns = useMemo(() => { try { return componentInsights(rows); } catch (e) { console.error('componentInsights', e); return []; } }, [rows]);
 
+  const nf2 = Object.values(f2).filter(Boolean).length;
+  const active = !!(q || focus || rifle || cart || nf2);
+  const tabs = ([['best', 'Best', show('leaderboard')], ['ladders', 'Ladders', show('nodes')], ['parts', 'Components', show('insights')], ['trends', 'Trends', show('trends') || show('table')]] as const)
+    .filter((t) => t[2]).map(([k, l]) => [k, l] as ['best' | 'ladders' | 'parts' | 'trends', string]);
+  const cur = tabs.find((t) => t[0] === tab)?.[0] || (ladders.length && tabs.some((t) => t[0] === 'ladders') ? 'ladders' : tabs[0]?.[0]);
+
   const data = rows.map((r) => ({ x: r.load?.[x], y: r[y], name: r.load?.name })).filter((d) => d.x != null && d.y != null);
   const carts = [...new Set(loads.map((l) => canonicalCartridge(l.cartridge)).filter(Boolean))] as string[];
   const powders = comps.filter((c) => c.type === 'powder'), bullets = comps.filter((c) => c.type === 'bullet');
@@ -74,12 +97,18 @@ export default function Analytics() {
       <h2>Analyze</h2>
       <ViewSwitch screen="analyze" />
       {!strings.length && <div className="card"><b>No range data yet</b><p className="muted small">Load published test results to see how Analyze highlights nodes, SD, groups and component effects.</p><SampleDataButton /></div>}
-      <div className="grid2">
-        <select value={rifle} onChange={(e) => setRifle(e.target.value)}><option value="">All rifles</option>{rifles.map((r) => <option key={r.id} value={r.id}>{r.name}</option>)}</select>
-        <select value={cart} onChange={(e) => setCart(e.target.value)}><option value="">All cartridges</option>{carts.map((c) => <option key={c}>{c}</option>)}</select>
+      <input type="search" className="search" placeholder="Search loads, rifles, powder, bullet, range…" value={q} onChange={(e) => setQ(e.target.value)} />
+      <div className="chips scrollx">
+        <button className={`pill ${!focus && !rifle ? 'on' : ''}`} onClick={() => { setFocus(''); setRifle(''); }}>Everything</button>
+        {latest && <button className={`pill ${focus === latest.id ? 'on' : ''}`} onClick={() => { setFocus(focus === latest.id ? '' : latest.id); setRifle(''); }}>Latest session · {latest.session_date}</button>}
+        {focus && focus !== latest?.id && <button className="pill on" onClick={() => setFocus('')}>This session ✕</button>}
+        {rifles.filter((r) => strings.some((f) => sessions.find((z) => z.id === f.range_session_id)?.rifle_id === r.id)).map((r) => (
+          <button key={r.id} className={`pill ${rifle === r.id ? 'on' : ''}`} onClick={() => { setRifle(rifle === r.id ? '' : r.id); setFocus(''); }}>{r.name}</button>
+        ))}
       </div>
+      {carts.length > 1 && <select value={cart} onChange={(e) => setCart(e.target.value)}><option value="">All cartridges</option>{carts.map((c) => <option key={c}>{c}</option>)}</select>}
       {show('filters') && (
-        <details className="card" open><summary>More filters</summary>
+        <details className="card"><summary>More filters{nf2 ? ` (${nf2} on)` : ''}</summary>
           <div className="grid2">
             <select value={f2.powder} onChange={(e) => setF2({ ...f2, powder: e.target.value })}><option value="">Any powder</option>{powders.map((c) => <option key={c.id} value={c.id}>{componentLabel(c)}</option>)}</select>
             <select value={f2.bullet} onChange={(e) => setF2({ ...f2, bullet: e.target.value })}><option value="">Any bullet</option>{bullets.map((c) => <option key={c.id} value={c.id}>{componentLabel(c)}</option>)}</select>
@@ -91,29 +120,34 @@ export default function Analytics() {
         </details>
       )}
 
-      {show('leaderboard') && <section>
+      {strings.length > 0 && <div className="row small"><span className="muted">{rows.length} string{rows.length === 1 ? '' : 's'} · {leaders.length} load{leaders.length === 1 ? '' : 's'}{ladders.length ? ` · ${ladders.length} ladder${ladders.length === 1 ? '' : 's'}` : ''}</span>
+        {active && <button className="btn small" onClick={() => { setQ(''); setFocus(''); setRifle(''); setCart(''); setF2({ powder: '', bullet: '', brass: '', min: '', max: '', dist: '' }); }}>Clear all</button>}</div>}
+      {tabs.length > 1 && <div className="seg small sticky">{tabs.map(([k, label]) => <button key={k} className={cur === k ? 'on' : ''} onClick={() => setTab(k)}>{label}</button>)}</div>}
+
+      {show('leaderboard') && cur === 'best' && <section>
         <div className="row"><h3>Which load performed best?</h3>
           <div className="seg small"><button className={rank === 'sd' ? 'on' : ''} onClick={() => setRank('sd')}>Lowest SD</button><button className={rank === 'group' ? 'on' : ''} onClick={() => setRank('group')}>Smallest group</button></div></div>
         {!leaders.length && <p className="muted">Record strings with a load selected to compare loads.</p>}
-        {leaders.map((l, i) => { const [c, cls] = confidence(l.n); return (
+        {(allLeaders ? leaders : leaders.slice(0, 5)).map((l, i) => { const [c, cls] = confidence(l.n); return (
           <div key={l.load.id} className={`card ${i === 0 ? 'leader' : ''}`}>
             <div className="row"><b>{i === 0 ? 'Current leader · ' : `${i + 1}. `}{l.load.name}</b><span className={`pill ${cls}`}>{c}</span></div>
             <div className="stats"><span>{l.n} shots / {l.strings} strings</span><span>Avg {vel(l.avg, s)} {velLabel(s)}</span><span>SD {velSd(l.sd, s)}</span><span>ES {vel(l.es, s)}</span><span>{s.groupUnit === 'in' ? group(l.groupIn, l.dist, s) : s.groupUnit === 'mil' ? `${l.groupMoa !== undefined ? (l.groupMoa * 0.2909).toFixed(2) : '—'} mil` : `${l.groupMoa?.toFixed(2) ?? '—'} MOA`} avg</span></div>
           </div>); })}
+        {leaders.length > 5 && <button className="btn small" onClick={() => setAllLeaders(!allLeaders)}>{allLeaders ? 'Show top 5' : `Show all ${leaders.length}`}</button>}
       </section>}
 
-      {show('nodes') && <section>
+      {show('nodes') && cur === 'ladders' && <section>
         <h3>Ladders &amp; nodes</h3>
         <p className="muted small">Green bands are flat spots (nodes) where velocity barely changes as charge rises; amber is the steepest jump. The circled point is the lowest-SD charge.</p>
         <ErrorBoundary label="Ladders & nodes"><LadderCards ladders={ladders} comps={comps} rifles={rifles} s={s} /></ErrorBoundary>
       </section>}
 
-      {show('insights') && <section>
+      {show('insights') && cur === 'parts' && <section>
         <h3>Component insights</h3>
         <ErrorBoundary label="Component insights"><ComponentInsights items={compIns} comps={comps} s={s} /></ErrorBoundary>
       </section>}
 
-      {(show('trends') || show('table')) && <>
+      {(show('trends') || show('table')) && cur === 'trends' && <>
         {show('trends') && <><h3>Trends</h3>
         <div className="grid2">
           <select value={y} onChange={(e) => setY(e.target.value as any)}>{Object.entries(METRICS).map(([k, v]) => <option key={k} value={k}>{v} ({k === 'moa' ? s.groupUnit.toUpperCase() : velLabel(s)})</option>)}</select>
