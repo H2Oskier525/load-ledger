@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import { ResponsiveContainer, ComposedChart, Line, XAxis, YAxis, Tooltip, CartesianGrid, ReferenceArea, ReferenceDot } from 'recharts';
 import type { Component, Rifle } from '../data/db';
 import { type Ladder, type CompInsight, compName } from '../lib/insights';
@@ -9,10 +10,11 @@ const range = (a: number, b: number) => (a === b ? `${a} gr` : `${a}–${b} gr`)
 
 export function LadderCards({ ladders, comps, rifles, s }: { ladders: Ladder[]; comps: Component[]; rifles: Rifle[]; s: Settings }) {
   if (!ladders.length) return <p className="muted">No charge ladders yet. A ladder is 4 or more charges of the same load (same rifle, bullet, powder, primer, brass and seating depth). Record each charge as its own load and string.</p>;
-  return <>{ladders.map((l) => <LadderCard key={l.key} l={l} comps={comps} rifle={rifles.find((r) => r.id === l.rifleId)} s={s} />)}</>;
+  return <>{ladders.map((l) => <LadderCard key={l.key} l={l} comps={comps} rifle={rifles.find((r) => r.id === l.rifleId)} s={s} startOpen={ladders.length <= 2} />)}</>;
 }
 
-function LadderCard({ l, comps, rifle, s }: { l: Ladder; comps: Component[]; rifle?: Rifle; s: Settings }) {
+function LadderCard({ l, comps, rifle, s, startOpen }: { l: Ladder; comps: Component[]; rifle?: Rifle; s: Settings; startOpen: boolean }) {
+  const [open, setOpen] = useState(startOpen);
   const c = (id?: string) => (id ? compName(comps, id) : undefined);
   const first = l.steps[0], last = l.steps[l.steps.length - 1];
   const shotsPer = l.singleShot ? '1 shot each' : `${Math.min(...l.steps.map((x) => x.n))}–${Math.max(...l.steps.map((x) => x.n))} shots each`;
@@ -22,7 +24,11 @@ function LadderCard({ l, comps, rifle, s }: { l: Ladder; comps: Component[]; rif
   const per01 = l.slope / 10;
   return (
     <div className="card ladder">
-      <div className="row"><b>{[c(l.load.powder_id), c(l.load.bullet_id)].filter(Boolean).join(' · ') || l.load.name}</b><span className="pill">{l.steps.length} charges</span></div>
+      <button className="ladder-head" onClick={() => setOpen(!open)} aria-expanded={open}>
+        <span className="row"><b>{[c(l.load.powder_id), c(l.load.bullet_id)].filter(Boolean).join(' · ') || l.load.name}</b><span className="pill">{l.steps.length} charges {open ? '▴' : '▾'}</span></span>
+        {!open && <span className="muted small">{[rifle?.name, range(first.charge, last.charge), top ? `node ${range(top.from, top.to)}` : 'no clear node', l.bestSd && `lowest SD ${l.bestSd.charge} gr`].filter(Boolean).join(' · ')}</span>}
+      </button>
+      {open && <>
       <div className="muted small">{[rifle?.name, l.load.cartridge, c(l.load.primer_id), c(l.load.case_id)].filter(Boolean).join(' · ')}</div>
       <div className="muted small">{range(first.charge, last.charge)} · {shotsPer} · about {vel(per01, s)} {velLabel(s)} per 0.1 gr on average</div>
       <div className="chart">
@@ -49,6 +55,7 @@ function LadderCard({ l, comps, rifle, s }: { l: Ladder; comps: Component[]; rif
         {top && l.bestSd && top.from <= l.bestSd.charge && l.bestSd.charge <= top.to && <li><span className="pill ok">Agrees</span> The lowest-SD charge sits inside the flattest node.</li>}
         {l.singleShot && <li className="muted small">One shot per charge: one bad shot can create or hide a node. Confirm a node with 5+ shot strings before trusting it.</li>}
       </ul>
+      </>}
     </div>
   );
 }

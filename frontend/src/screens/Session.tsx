@@ -31,6 +31,7 @@ export default function Session() {
         { name: 'notes', label: 'Notes', type: 'textarea' },
       ]} />
       <button className="btn primary big" onClick={newString}>Start new string</button>
+      <Link className="btn" to={`/analytics?session=${s.id}`}>Analyze this session</Link>
       {strings.map((f) => {
         const v = shots.filter((x) => x.firing_string_id === f.id && !x.is_excluded && x.muzzle_velocity_fps).map((x) => x.muzzle_velocity_fps!);
         const st = velocityStats(v);
