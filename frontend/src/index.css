@@ -92,3 +92,10 @@ input, select, textarea { width:100%; background:#0b0d0f; color:var(--text); bor
 .seg.sticky { position:sticky; top:0; z-index:5; }
 .ladder-head { all:unset; display:grid; gap:4px; width:100%; cursor:pointer; }
 .ladder-head .pill { white-space:nowrap; flex:none; }
+.legend { display:flex; flex-wrap:wrap; gap:10px; color:var(--muted); margin:4px 0 8px; }
+.legend i { display:inline-block; width:10px; height:10px; border-radius:2px; margin-right:4px; vertical-align:middle; }
+.ladder-table td, .ladder-table th { padding:6px 4px; font-size:.85rem; }
+.ladder-table tr.in-node td { background:rgba(63,185,80,.08); }
+.ladder-table .tags { display:flex; gap:4px; flex-wrap:wrap; }
+.ladder-table .tags .pill { font-size:.7rem; padding:1px 6px; }
+.ladder h4 { margin:12px 0 0; font-size:.95rem; }
