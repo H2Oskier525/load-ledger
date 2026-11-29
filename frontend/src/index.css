@@ -82,3 +82,6 @@ input, select, textarea { width:100%; background:#0b0d0f; color:var(--text); bor
 .fieldlist { display: grid; grid-template-columns: repeat(auto-fill, minmax(160px, 1fr)); gap: .35rem .75rem; margin: .5rem 0; }
 .check { display: flex; align-items: center; gap: .4rem; }
 .check input { width: auto; }
+.insights { margin:.5rem 0 0; padding-left:1rem; display:grid; gap:.4rem; }
+.insights li { line-height:1.4; }
+.ladder .chart { margin-top:.5rem; }
