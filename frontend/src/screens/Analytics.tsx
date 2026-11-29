@@ -10,6 +10,7 @@ import { canonicalCartridge } from '../catalog/catalog';
 import { findLadders, componentInsights } from '../lib/insights';
 import { LadderCards, ComponentInsights } from '../ui/LadderCards';
 import { SampleDataButton } from '../ui/SampleData';
+import { ErrorBoundary } from '../ui/ErrorBoundary';
 
 const METRICS = { avg: 'Avg velocity', sd: 'SD', es: 'ES', moa: 'Group size' } as const;
 const XS = { powder_charge_grains: 'Charge (gr)', bullet_jump_inches: 'Jump (in)', base_to_ogive_inches: 'CBTO (in)', case_firing_count: 'Case firings' } as const;
@@ -33,7 +34,7 @@ export default function Analytics() {
 
   const rows = useMemo(() => strings.map((f) => {
     const load = loads.find((l) => l.id === f.load_recipe_id);
-    const v = shots.filter((q) => q.firing_string_id === f.id && !q.is_excluded && q.muzzle_velocity_fps).map((q) => q.muzzle_velocity_fps!);
+    const v = shots.filter((q) => q.firing_string_id === f.id && !q.is_excluded && q.muzzle_velocity_fps).map((q) => Number(q.muzzle_velocity_fps)).filter(Number.isFinite);
     const st = velocityStats(v);
     const g = s.groupUnit === 'mil' ? mil(f.group_size_inches, f.target_distance_yards) : s.groupUnit === 'in' ? f.group_size_inches : moa(f.group_size_inches, f.target_distance_yards);
     const k = s.velocityUnit === 'mps' ? 0.3048 : 1;
@@ -55,8 +56,8 @@ export default function Analytics() {
     }).sort((a, b) => (rank === 'sd' ? (a.sd ?? 1e9) - (b.sd ?? 1e9) : (a.groupMoa ?? 1e9) - (b.groupMoa ?? 1e9)));
   }, [rows, rank]);
 
-  const ladders = useMemo(() => findLadders(rows), [rows]);
-  const compIns = useMemo(() => componentInsights(rows), [rows]);
+  const ladders = useMemo(() => { try { return findLadders(rows); } catch (e) { console.error('findLadders', e); return []; } }, [rows]);
+  const compIns = useMemo(() => { try { return componentInsights(rows); } catch (e) { console.error('componentInsights', e); return []; } }, [rows]);
 
   const data = rows.map((r) => ({ x: r.load?.[x], y: r[y], name: r.load?.name })).filter((d) => d.x != null && d.y != null);
   const carts = [...new Set(loads.map((l) => canonicalCartridge(l.cartridge)).filter(Boolean))] as string[];
@@ -104,12 +105,12 @@ export default function Analytics() {
       {show('nodes') && <section>
         <h3>Ladders &amp; nodes</h3>
         <p className="muted small">Green bands are flat spots (nodes) where velocity barely changes as charge rises; amber is the steepest jump. The circled point is the lowest-SD charge.</p>
-        <LadderCards ladders={ladders} comps={comps} rifles={rifles} s={s} />
+        <ErrorBoundary label="Ladders & nodes"><LadderCards ladders={ladders} comps={comps} rifles={rifles} s={s} /></ErrorBoundary>
       </section>}
 
       {show('insights') && <section>
         <h3>Component insights</h3>
-        <ComponentInsights items={compIns} comps={comps} s={s} />
+        <ErrorBoundary label="Component insights"><ComponentInsights items={compIns} comps={comps} s={s} /></ErrorBoundary>
       </section>}
 
       {(show('trends') || show('table')) && <>
