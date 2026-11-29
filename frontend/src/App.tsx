@@ -12,6 +12,7 @@ import Loads from './screens/Loads';
 import SessionScreen from './screens/Session';
 import StringDetail from './screens/StringDetail';
 import Analytics from './screens/Analytics';
+import { ErrorBoundary } from './ui/ErrorBoundary';
 import Admin from './screens/Admin';
 import TargetMarker from './screens/TargetMarker';
 import SettingsScreen from './screens/Settings';
@@ -55,7 +56,7 @@ export default function App() {
           <Route path="/loads" element={<Loads />} />
           <Route path="/sessions/:id" element={<SessionScreen />} />
           <Route path="/strings/:id" element={<StringDetail />} />
-          <Route path="/analytics" element={<Analytics />} />
+          <Route path="/analytics" element={<ErrorBoundary label="Analyze"><Analytics /></ErrorBoundary>} />
           <Route path="/admin" element={<Admin />} />
           <Route path="/strings/:id/target" element={<TargetMarker />} />
           <Route path="/settings" element={<SettingsScreen />} />

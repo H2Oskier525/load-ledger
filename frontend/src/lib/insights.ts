@@ -17,7 +17,7 @@ const mean = (a: number[]) => (a.length ? a.reduce((s, x) => s + x, 0) / a.lengt
 
 export function stepsOf(rows: Row[]): Step[] {
   const by = new Map<number, Row[]>();
-  rows.forEach((r) => { const c = r.load?.powder_charge_grains; if (c !== undefined && r.v.length) by.set(c, [...(by.get(c) || []), r]); });
+  rows.forEach((r) => { const c = Number(r.load?.powder_charge_grains); if (r.load?.powder_charge_grains != null && Number.isFinite(c) && r.v.length) by.set(c, [...(by.get(c) || []), r]); });
   return [...by.entries()].sort((a, b) => a[0] - b[0]).map(([charge, rs]) => {
     const st = velocityStats(rs.flatMap((r) => r.v));
     const gm = rs.map((r) => moa(r.f.group_size_inches, r.f.target_distance_yards)).filter((x): x is number => x !== undefined);
@@ -95,7 +95,7 @@ export function componentInsights(rows: Row[]): CompInsight[] {
       if (byComp.size < 2) return;
       const summ = [...byComp.entries()].map(([id, cr]) => {
         let pick = cr;
-        if (t === 'powder') { const st = stepsOf(cr).filter((s) => s.sd !== undefined && s.n >= 3).sort((a, b) => a.sd! - b.sd!)[0]; pick = st ? cr.filter((r) => r.load!.powder_charge_grains === st.charge) : []; }
+        if (t === 'powder') { const st = stepsOf(cr).filter((s) => s.sd !== undefined && s.n >= 3).sort((a, b) => a.sd! - b.sd!)[0]; pick = st ? cr.filter((r) => Number(r.load!.powder_charge_grains) === st.charge) : []; }
         const st = velocityStats(pick.flatMap((r) => r.v));
         const g = mean(pick.map((r) => moa(r.f.group_size_inches, r.f.target_distance_yards)).filter((x): x is number => x !== undefined));
         return { id, sd: st.n >= 3 ? st.sd : undefined, g, n: st.n };
