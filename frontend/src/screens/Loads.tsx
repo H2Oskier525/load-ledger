@@ -6,7 +6,7 @@ import { ComponentField, CartridgeInput, componentLabel } from '../ui/ComponentP
 import { canonicalCartridge, cartridgeDiameter } from '../catalog/catalog';
 import { useSettings, useDetail } from '../lib/settings';
 import { ViewSwitch } from '../ui/ViewSwitch';
-import { useListSearch } from '../ui/ListSearch';
+import { useListSearch, isSample, SOURCE, opts } from '../ui/ListSearch';
 
 const NUMS: [keyof LoadRecipe, string, 'essential' | 'expanded' | 'full'][] = [
   ['powder_charge_grains', 'Powder charge (gr)', 'essential'], ['cartridge_overall_length_inches', 'COAL (in)', 'essential'], ['base_to_ogive_inches', 'Base to ogive / CBTO (in)', 'expanded'],
@@ -17,6 +17,7 @@ const USES = ['Development', 'Target', 'Competition', 'Hunting', 'Plinking'];
 function Ladder({ base }: { base: Partial<LoadRecipe> }) {
   const [p, setP] = useState({ start: '', step: '', count: '' });
   const [done, setDone] = useState('');
+  const [busy, setBusy] = useState(false);
   const ok = base.name && base.cartridge && Number(p.start) > 0 && Number(p.step) > 0 && Number(p.count) >= 2 && Number(p.count) <= 15;
   return (
     <details className="card"><summary>Build a test ladder (one load per charge step)</summary>
@@ -26,10 +27,11 @@ function Ladder({ base }: { base: Partial<LoadRecipe> }) {
         <label className="field"><span>Step (gr)</span><input type="number" step="any" value={p.step} onChange={(e) => setP({ ...p, step: e.target.value })} /></label>
         <label className="field"><span>Number of steps</span><input type="number" value={p.count} onChange={(e) => setP({ ...p, count: e.target.value })} /></label>
       </div>
-      <button type="button" className="btn small" disabled={!ok} onClick={async () => {
+      <button type="button" className="btn small" disabled={!ok || busy} onClick={async () => {
+        if (busy) return; setBusy(true); // one tap = one ladder (double taps were creating duplicates)
         const n = Number(p.count);
         for (let i = 0; i < n; i++) { const c = Math.round((Number(p.start) + i * Number(p.step)) * 100) / 100; await save('load_recipes', { ...base, cartridge: canonicalCartridge(base.cartridge), name: `${base.name} ${String.fromCharCode(65 + i)} · ${c} gr`, powder_charge_grains: c }); }
-        setDone(`Created ${n} loads.`);
+        setDone(`Created ${n} loads.`); setP({ start: '', step: '', count: '' }); setBusy(false);
       }}>Create ladder loads</button>{done && <span className="muted small"> {done}</span>}
     </details>
   );
@@ -68,10 +70,15 @@ export default function Loads() {
   const rows = alive(useLiveQuery(() => db.load_recipes.toArray()));
   const comps = alive(useLiveQuery(() => db.components.toArray()));
   const [edit, setEdit] = useState<Partial<LoadRecipe> | null>(null);
-  const search = useListSearch('Search loads, cartridge, powder, bullet…');
-  if (edit) return <LoadForm initial={edit} onDone={() => setEdit(null)} />;
   const c0 = (id?: string) => componentLabel(comps.find((x) => x.id === id));
-  const shown = rows.filter((r) => search.match(r.name, r.cartridge, c0(r.bullet_id), c0(r.powder_id), c0(r.primer_id), c0(r.case_id), r.powder_charge_grains, r.intended_use, r.notes));
+  const search = useListSearch('Search loads, cartridge, powder, bullet…', [
+    { key: 'cart', label: 'Cartridge', options: opts(rows.map((r) => canonicalCartridge(r.cartridge))) },
+    { key: 'powder', label: 'Powder', options: opts(rows.map((r) => c0(r.powder_id))) },
+    { key: 'bullet', label: 'Bullet', options: opts(rows.map((r) => c0(r.bullet_id))) },
+    SOURCE,
+  ]);
+  if (edit) return <LoadForm initial={edit} onDone={() => setEdit(null)} />;
+  const shown = rows.filter((r) => search.match([r.name, r.cartridge, c0(r.bullet_id), c0(r.powder_id), c0(r.primer_id), c0(r.case_id), r.powder_charge_grains, r.intended_use, r.notes], { cart: canonicalCartridge(r.cartridge), powder: c0(r.powder_id), bullet: c0(r.bullet_id), source: isSample(r.notes) ? 'sample' : 'mine' }));
   const byCart = shown.reduce<Record<string, LoadRecipe[]>>((a, r) => { const k = canonicalCartridge(r.cartridge) || 'No cartridge set'; (a[k] ||= []).push(r); return a; }, {});
   const c = (id?: string) => componentLabel(comps.find((x) => x.id === id));
   return (

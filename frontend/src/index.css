@@ -101,3 +101,4 @@ input, select, textarea { width:100%; background:#0b0d0f; color:var(--text); bor
 .ladder-table .tags .pill { font-size:.7rem; padding:1px 6px; }
 .ladder h4 { margin:12px 0 0; font-size:.95rem; }
 .result.on { border-color:var(--accent); }
+.stack.tight { gap:6px; } .row > .search { flex:1; }

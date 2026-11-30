@@ -6,7 +6,7 @@ import { RecordForm, type Field } from '../lib/form';
 import { LibrarySearch, addFromCatalog, componentLabel } from '../ui/ComponentPicker';
 import { useSettings } from '../lib/settings';
 import type { CatalogType } from '../catalog/catalog';
-import { useListSearch } from '../ui/ListSearch';
+import { useListSearch, isSample, SOURCE, opts } from '../ui/ListSearch';
 
 const TYPES: { t: CatalogType; label: string }[] = [{ t: 'bullet', label: 'Bullets' }, { t: 'powder', label: 'Powders' }, { t: 'primer', label: 'Primers' }, { t: 'case', label: 'Brass' }];
 const fieldsFor = (t: CatalogType): Field[] => [
@@ -26,7 +26,11 @@ export default function Components() {
   const [adding, setAdding] = useState(false);
   const [linking, setLinking] = useState<Component | null>(null);
   const [msg, setMsg] = useState('');
-  const search = useListSearch('Search my components or lots…');
+  const search = useListSearch('Search my components or lots…', [
+    { key: 'mfr', label: 'Manufacturer', options: opts(comps.filter((c) => c.type === tab).map((c) => c.manufacturer)) },
+    { key: 'link', label: 'Library', options: [{ value: 'linked', label: 'Linked' }, { value: 'quick', label: 'Not linked' }] },
+    SOURCE,
+  ]);
 
   if (edit) return (
     <div><h2>{edit.id ? 'Edit' : 'New'} {tab}</h2>
@@ -40,7 +44,7 @@ export default function Components() {
   );
 
   const all = comps.filter((c) => c.type === tab);
-  const list = all.filter((c) => search.match(componentLabel(c), c.caliber_or_size, c.weight_grains, c.bullet_type, c.notes, ...lots.filter((l) => l.component_id === c.id).map((l) => l.lot_number)));
+  const list = all.filter((c) => search.match([componentLabel(c), c.caliber_or_size, c.weight_grains, c.bullet_type, c.notes, ...lots.filter((l) => l.component_id === c.id).map((l) => l.lot_number)], { mfr: c.manufacturer, link: c.is_quick_add ? 'quick' : 'linked', source: isSample(c.notes) ? 'sample' : 'mine' }));
   return (
     <div className="stack">
       <BuildNav />
