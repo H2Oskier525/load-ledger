@@ -141,4 +141,15 @@ export function searchCatalog(type: CatalogType, q: string, opts?: { diameter?: 
 }
 let CUSTOM: Cartridge[] = [];
 export const setCustomCartridges = (c: Cartridge[]) => { CUSTOM = c; };
+/** Which cartridge a brass product is for: its saved cartridge, or read from its name (e.g. "22-250 brass (fireformed)"). */
+export function brassCartridge(c: { caliber_or_size?: string; product_name?: string }): string | undefined {
+  const known = [...CARTRIDGES, ...CUSTOM];
+  const find = (t?: string) => { if (!t) return; const n = norm(t); if (n.length < 3) return; return known.find((k) => norm(k.name) === n || k.aliases?.some((a) => norm(a) === n)) || known.find((k) => norm(k.name).startsWith(n)); };
+  if (c.caliber_or_size) return find(c.caliber_or_size)?.name || c.caliber_or_size.trim();
+  const rest = (c.product_name || '').replace(/\(.*?\)/g, ' ').replace(/\b(brass|cases?|once[- ]fired|new|fire ?formed|nickel|unprimed|primed)\b/gi, ' ').trim();
+  const hit = find(rest);
+  if (hit) return hit.name;
+  const n = norm(rest);
+  return known.flatMap((k) => [k.name, ...(k.aliases || [])].map((a) => [k.name, norm(a)] as const)).filter(([, a]) => a.length >= 3 && n.includes(a)).sort((x, y) => y[1].length - x[1].length)[0]?.[0];
+}
 export const cartridgeDiameter = (c?: string) => [...CARTRIDGES, ...CUSTOM].find((x) => x.name === canonicalCartridge(c))?.bullet_dia;
