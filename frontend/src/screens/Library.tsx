@@ -4,6 +4,9 @@ import { db, alive, save, remove, type LibraryNote } from '../data/db';
 import { CATALOG_COUNTS, CARTRIDGES, searchCatalog, sameCartridge, type CatalogType } from '../catalog/catalog';
 import { addFromCatalog, CartridgeInput, catalogDetail } from '../ui/ComponentPicker';
 import { useSettings } from '../lib/settings';
+import { CatalogFilters, catalogMatch, sortCatalog, type CatFilter } from '../ui/CatalogFilters';
+
+const SHOW = 100;
 
 const SOURCES: Record<LibraryNote['source_type'], string> = { my_note: 'My note', saved_reference: 'Saved reference', manufacturer: 'Manufacturer-published', anecdotal: 'Anecdotal / field report' };
 const DATA_LINKS: [string, string, string][] = [
@@ -42,6 +45,7 @@ export default function Library() {
   const [tab, setTab] = useState<Tab>('notes');
   const [q, setQ] = useState(''); const [cart, setCart] = useState<string>();
   const [ctype, setCtype] = useState<CatalogType>('bullet');
+  const [cf, setCf] = useState<CatFilter>({});
   const [edit, setEdit] = useState<Partial<LibraryNote> | null>(null);
   const [msg, setMsg] = useState('');
   const notes = alive(useLiveQuery(() => db.library_notes.toArray()));
@@ -50,6 +54,8 @@ export default function Library() {
   const words = q.toLowerCase().split(/\s+/).filter(Boolean);
   const shown = notes.filter((n) => (!cart || sameCartridge(n.cartridge, cart)) && words.every((w) => `${n.title} ${n.body} ${n.component_ref} ${n.tags}`.toLowerCase().includes(w))).sort((a, b) => b.updated_at.localeCompare(a.updated_at));
   const dia = CARTRIDGES.find((c) => c.name === cart)?.bullet_dia;
+  const found = tab === 'components' ? searchCatalog(ctype, q, { diameter: ctype === 'bullet' ? dia : undefined, cartridge: cart, limit: 100000 }) : [];
+  const shownCat = sortCatalog(ctype, found.filter((i) => catalogMatch(ctype, i, cf)), cf.sort);
   return (
     <div className="stack">
       <h2>Library</h2>
@@ -73,20 +79,23 @@ export default function Library() {
       </>}
 
       {tab === 'components' && libOn && <>
-        <div className="seg small">{(['bullet', 'powder', 'primer', 'case'] as CatalogType[]).map((t) => <button key={t} className={ctype === t ? 'on' : ''} onClick={() => setCtype(t)}>{t === 'case' ? 'Brass' : t[0].toUpperCase() + t.slice(1) + 's'}</button>)}</div>
+        <div className="seg small">{(['bullet', 'powder', 'primer', 'case'] as CatalogType[]).map((t) => <button key={t} className={ctype === t ? 'on' : ''} onClick={() => { setCtype(t); setCf({}); }}>{t === 'case' ? 'Brass' : t[0].toUpperCase() + t.slice(1) + 's'}</button>)}</div>
         <div className="grid2"><input placeholder="Search…" value={q} onChange={(e) => setQ(e.target.value)} />{(ctype === 'bullet' || ctype === 'case') && <CartridgeInput value={cart} onChange={setCart} />}</div>
+        <CatalogFilters type={ctype} items={found} f={cf} setF={setCf} />
+        {(cart || Object.values(cf).some(Boolean)) && <button className="btn small" onClick={() => { setCart(undefined); setCf({}); }}>Clear filters</button>}
         {msg && <p className="muted small">{msg}</p>}
-        <div className="results tall">{searchCatalog(ctype, q, { diameter: ctype === 'bullet' ? dia : undefined, cartridge: cart }).map((i) => (
+        <p className="muted small">{shownCat.length > SHOW ? `Showing ${SHOW} of ${shownCat.length}. Search or filter to narrow it down.` : `${shownCat.length} ${shownCat.length === 1 ? 'match' : 'matches'}`}</p>
+        <div className="results tall">{shownCat.slice(0, SHOW).map((i) => (
           <div key={i.key} className="result row"><span><b>{i.manufacturer}</b> {i.product_name}<span className="muted"> {catalogDetail(i)}</span></span>
             <button className="btn small" onClick={async () => { await addFromCatalog(i); setMsg(`Added ${i.manufacturer} ${i.product_name} to your components.`); }}>Add</button></div>))}</div>
-        <p className="muted small">{CATALOG_COUNTS.bullets} bullets · {CATALOG_COUNTS.powders} powders · {CATALOG_COUNTS.primers} primers · {CATALOG_COUNTS.cases} brass products, collected from maker catalogs and charts (Sierra, Hornady, Nosler, Speer, Barnes, Berger, Lapua, Hammer; Hodgdon burn-rate chart; CCI, Federal, Winchester, Remington; Hornady, Starline, Nosler, Lapua, Peterson, Alpha, Norma brass). Specs and BCs are as published; verify before relying on them. Missing something? Quick add it from Components.</p>
+        <p className="muted small">{CATALOG_COUNTS.bullets} bullets · {CATALOG_COUNTS.powders} powders · {CATALOG_COUNTS.primers} primers · {CATALOG_COUNTS.cases} brass products, collected from maker catalogs and charts (Sierra, Hornady, Nosler, Speer, Barnes, Berger, Lapua, Hammer, Federal; Hodgdon burn-rate chart; CCI, Federal, Winchester, Remington; Hornady, Starline, Nosler, Lapua, Peterson, Alpha, Norma brass). Specs and BCs are as published; verify before relying on them. Missing something? Quick add it from Components.</p>
       </>}
 
       {tab === 'cartridges' && libOn && <>
         <input placeholder="Search cartridges…" value={q} onChange={(e) => setQ(e.target.value)} />
         {[...CARTRIDGES, ...s.customCartridges].filter((c) => words.every((w) => c.name.toLowerCase().includes(w))).map((c) => {
           const nl = loads.filter((l) => sameCartridge(l.cartridge, c.name)).length, nn = notes.filter((n) => sameCartridge(n.cartridge, c.name)).length;
-          return <div key={c.name} className="card row"><span><b>{c.name}</b><span className="muted"> {c.bullet_dia ? `${c.bullet_dia.toFixed(3)}" bullet` : ''}</span></span><span className="muted small">{nl} loads · {nn} notes</span><button className="btn small" onClick={() => { setCart(c.name); setQ(''); setTab('notes'); }}>Notes</button></div>;
+          return <div key={c.name} className="card row"><span><b>{c.name}</b><div className="muted small">{[c.bullet_dia && `${c.bullet_dia.toFixed(3)}" bullet`, `${nl} ${nl === 1 ? 'load' : 'loads'}`, `${nn} ${nn === 1 ? 'note' : 'notes'}`].filter(Boolean).join(' · ')}</div></span><button className="btn small" onClick={() => { setCart(c.name); setQ(''); setTab('notes'); }}>Notes</button></div>;
         })}
       </>}
 
