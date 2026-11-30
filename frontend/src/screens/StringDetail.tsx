@@ -9,6 +9,8 @@ import { useSettings, useWakeLock, useDetail } from '../lib/settings';
 import { ViewSwitch } from '../ui/ViewSwitch';
 import { parseChronoCsv, DEVICE_LABELS, type ChronoDevice } from '../lib/chrono';
 
+import { BoxCompare } from '../ui/BoxCompare';
+
 export default function StringDetail() {
   const { id } = useParams();
   const f = useLiveQuery(() => db.firing_strings.get(id!), [id]);
@@ -16,6 +18,7 @@ export default function StringDetail() {
   const env = alive(useLiveQuery(() => db.environmental_snapshots.where('firing_string_id').equals(id!).toArray(), [id]));
   const sess = useLiveQuery(async () => (f ? await db.range_sessions.get(f.range_session_id) : undefined), [f?.range_session_id]);
   const { cartridge, options: loads } = useLoadOptions(sess?.rifle_id);
+  const load = useLiveQuery(() => (f?.load_recipe_id ? db.load_recipes.get(f.load_recipe_id) : undefined), [f?.load_recipe_id]);
   const { s: st8 } = useSettings();
   useWakeLock(st8.keepScreenAwake);
   const { show } = useDetail('shoot');
@@ -81,6 +84,7 @@ export default function StringDetail() {
         { name: 'group_size_inches', label: 'Group size, center-to-center (in)', type: 'number' },
         { name: 'notes', label: 'Notes', type: 'textarea' },
       ]} />
+      {load?.is_factory && <BoxCompare load={load} avg={st.avg} />}
       <p className="muted">Group: {group(f.group_size_inches, f.target_distance_yards, st8)}{f.target_analysis && ` · measured from photo · height ${fmt(f.vertical_spread_inches, 2)}" × width ${fmt(f.horizontal_spread_inches, 2)}"`}</p>
       {show('target_photo') && <Link className="btn primary" to={`/strings/${f.id}/target`}>{f.target_analysis ? `Edit target measurement (${f.target_analysis.holes.length} holes)` : "Measure group from target photo"}</Link>}
 

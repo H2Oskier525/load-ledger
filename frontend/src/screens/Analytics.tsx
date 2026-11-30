@@ -17,6 +17,8 @@ const METRICS = { avg: 'Avg velocity', sd: 'SD', es: 'ES', moa: 'Group size' } a
 const XS = { powder_charge_grains: 'Charge (gr)', bullet_jump_inches: 'Jump (in)', base_to_ogive_inches: 'CBTO (in)', case_firing_count: 'Case firings' } as const;
 const confidence = (n: number) => (n >= 20 ? ['Stronger', 'ok'] : n >= 10 ? ['Reasonable', 'ok'] : n >= 5 ? ['Early look', 'warn'] : ['Too few shots', 'warn']);
 
+import { BoxCompare } from '../ui/BoxCompare';
+
 export default function Analytics() {
   const strings = alive(useLiveQuery(() => db.firing_strings.toArray()));
   const shots = alive(useLiveQuery(() => db.shots.toArray()));
@@ -132,6 +134,7 @@ export default function Analytics() {
           <div key={l.load.id} className={`card ${i === 0 ? 'leader' : ''}`}>
             <div className="row"><b>{i === 0 ? 'Current leader · ' : `${i + 1}. `}{l.load.name}</b><span className={`pill ${cls}`}>{c}</span></div>
             <div className="stats"><span>{l.n} shots / {l.strings} strings</span><span>Avg {vel(l.avg, s)} {velLabel(s)}</span><span>SD {velSd(l.sd, s)}</span><span>ES {vel(l.es, s)}</span><span>{s.groupUnit === 'in' ? group(l.groupIn, l.dist, s) : s.groupUnit === 'mil' ? `${l.groupMoa !== undefined ? (l.groupMoa * 0.2909).toFixed(2) : '—'} mil` : `${l.groupMoa?.toFixed(2) ?? '—'} MOA`} avg</span></div>
+            {l.load.is_factory && <BoxCompare load={l.load} avg={l.avg} />}
           </div>); })}
         {leaders.length > 5 && <button className="btn small" onClick={() => setAllLeaders(!allLeaders)}>{allLeaders ? 'Show top 5' : `Show all ${leaders.length}`}</button>}
       </section>}

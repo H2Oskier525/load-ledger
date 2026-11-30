@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { ResponsiveContainer, ComposedChart, Line, Bar, XAxis, YAxis, Tooltip, CartesianGrid, ReferenceArea, ReferenceDot } from 'recharts';
 import type { Component, Rifle } from '../data/db';
-import { type Ladder, type Step, type CompInsight, compName } from '../lib/insights';
+import { type Ladder, type Step, type CompInsight, compName, buildLadder, seatKey } from '../lib/insights';
 import { vel, velSd, velLabel } from '../lib/stats';
 import type { Settings } from '../lib/settings';
 
@@ -9,12 +9,43 @@ const g2 = (x: number) => x.toFixed(x < 1 ? 2 : 1);
 const range = (a: number, b: number) => (a === b ? `${a} gr` : `${a}–${b} gr`);
 
 export function LadderCards({ ladders, comps, rifles, s }: { ladders: Ladder[]; comps: Component[]; rifles: Rifle[]; s: Settings }) {
-  if (!ladders.length) return <p className="muted">No charge ladders yet. A ladder is 3 or more charges of the same load (same rifle, bullet, powder, primer, brass and seating depth). Record each charge as its own load and string. Velocity nodes are flagged once a ladder has 4 or more charges.</p>;
+  if (!ladders.length) return <p className="muted">No charge ladders yet. A ladder is 3 or more charges with the same rifle, bullet and powder. If primer, brass or seating depth changed, you can filter them on the ladder. Record each charge as its own load and string. Velocity nodes are flagged once a ladder has 4 or more charges.</p>;
   return <>{ladders.map((l) => <LadderCard key={l.key + (ladders.length <= 2 ? ":open" : "")} l={l} comps={comps} rifle={rifles.find((r) => r.id === l.rifleId)} s={s} startOpen={ladders.length <= 2} />)}</>;
 }
 
-function LadderCard({ l, comps, rifle, s, startOpen }: { l: Ladder; comps: Component[]; rifle?: Rifle; s: Settings; startOpen: boolean }) {
+type Fk = 'primer' | 'case' | 'seat';
+const seatLabel = (k: string) => { const [j, b] = k.split('|'); return [j && `${j}" jump`, b && `${b}" CBTO`].filter(Boolean).join(' · ') || 'Not recorded'; };
+
+/** Rifle, bullet and powder define the ladder; primer, brass and seating can be filtered out. */
+function LadderCard({ l: all, comps, rifle, s, startOpen }: { l: Ladder; comps: Component[]; rifle?: Rifle; s: Settings; startOpen: boolean }) {
+  const [f, setF] = useState<Partial<Record<Fk, string>>>({});
+  const val = (k: Fk, r: Ladder['rows'][number]) => (k === 'seat' ? seatKey(r.load!) : (k === 'primer' ? r.load!.primer_id : r.load!.case_id) || '');
+  const name = (k: Fk, v: string) => { if (k === 'seat') return seatLabel(v); if (!v) return 'Not recorded'; const n = compName(comps, v); return n === 'Unknown' ? `Deleted ${k === 'case' ? 'brass' : 'primer'}` : n; };
+  const dims = (['primer', 'case', 'seat'] as Fk[]).map((k) => ({ k, label: { primer: 'Primer', case: 'Brass', seat: 'Seating' }[k], opts: [...new Set(all.rows.map((r) => val(k, r)))] })).filter((d) => d.opts.length > 1);
+  const rows = all.rows.filter((r) => dims.every((d) => !f[d.k] || val(d.k, r) === f[d.k]));
+  const l = Object.values(f).some(Boolean) ? buildLadder(all.key, rows, 1) : all;
+  return (
+    <LadderView l={l} all={all} comps={comps} rifle={rifle} s={s} startOpen={startOpen} filters={dims.length > 0 && (
+      <div className="ladder-filters">
+        <p className="muted small">This ladder mixes {dims.map((d) => `${d.opts.length} ${d.label.toLowerCase()}${d.k === 'seat' ? ' depths' : d.k === 'case' ? ' types' : 's'}`).join(', ')}. Filter to one to compare like with like.</p>
+        <div className="grid2">{dims.map((d) => (
+          <label key={d.k} className="field"><span>{d.label}</span>
+            <select value={f[d.k] || ''} onChange={(e) => setF({ ...f, [d.k]: e.target.value || undefined })}>
+              <option value="">All ({d.opts.length})</option>
+              {d.opts.map((o) => <option key={o} value={o}>{name(d.k, o)}</option>)}
+            </select></label>))}</div>
+      </div>)} />
+  );
+}
+
+function LadderView({ l: lf, all, comps, rifle, s, startOpen, filters }: { l?: Ladder; all: Ladder; comps: Component[]; rifle?: Rifle; s: Settings; startOpen: boolean; filters: React.ReactNode }) {
   const [open, setOpen] = useState(startOpen);
+  if (!lf) return (
+    <div className="card ladder">
+      <button className="ladder-head" onClick={() => setOpen(!open)} aria-expanded={open}><span className="row"><b>{[compName(comps, all.load.powder_id!), compName(comps, all.load.bullet_id!)].join(' · ')}</b><span className="pill">0 charges {open ? '▴' : '▾'}</span></span></button>
+      {open && <>{filters}<p className="muted">No strings match these filters.</p></>}
+    </div>);
+  const l = lf;
   const c = (id?: string) => (id ? compName(comps, id) : undefined);
   const first = l.steps[0], last = l.steps[l.steps.length - 1];
   const nMin = Math.min(...l.steps.map((x) => x.n)), nMax = Math.max(...l.steps.map((x) => x.n));
@@ -47,7 +78,8 @@ function LadderCard({ l, comps, rifle, s, startOpen }: { l: Ladder; comps: Compo
         {!open && <span className="muted small">{[rifle?.name, range(first.charge, last.charge), top ? `node ${range(top.from, top.to)}` : 'no clear node', bestG ? `tightest ${bestG.charge} gr (${gTxt(gv(bestG))})` : 'no groups', l.bestSd && `lowest SD ${l.bestSd.charge} gr`].filter(Boolean).join(' · ')}</span>}
       </button>
       {open && <>
-      <div className="muted small">{[rifle?.name, l.load.cartridge, c(l.load.primer_id), c(l.load.case_id)].filter(Boolean).join(' · ')}</div>
+      {filters}
+      <div className="muted small">{[rifle?.name, l.load.cartridge, ...(['primer_id', 'case_id'] as const).map((k) => (new Set(l.rows.map((r) => r.load![k])).size === 1 ? c(l.load[k]) : undefined))].filter(Boolean).join(' · ')}</div>
       <div className="muted small">{range(first.charge, last.charge)} · {shotsPer} · about {vel(per01, s)} {velLabel(s)} per 0.1 gr on average</div>
       <div className="chart">
         <ResponsiveContainer width="100%" height={220}>

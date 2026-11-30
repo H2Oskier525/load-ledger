@@ -6,7 +6,7 @@ import { velocityStats, moa } from './stats';
 export interface Row { f: FiringString; load?: LoadRecipe; v: number[]; rifleId?: string }
 export interface Step { charge: number; n: number; strings: number; avg: number; sd?: number; es?: number; groupMoa?: number; groupIn?: number; dist?: number; loadIds: string[] }
 export interface Node { from: number; to: number; center: number; spread: number; perGrain: number; steps: number }
-export interface Ladder { key: string; rifleId?: string; load: LoadRecipe; steps: Step[]; slope: number; nodes: Node[]; flattest?: Node; steepest?: Node; bestSd?: Step; bestGroup?: Step; singleShot: boolean }
+export interface Ladder { key: string; rifleId?: string; load: LoadRecipe; steps: Step[]; slope: number; nodes: Node[]; flattest?: Node; steepest?: Node; bestSd?: Step; bestGroup?: Step; singleShot: boolean; rows: Row[] }
 
 // Synced rows use null for empty values, local rows use undefined; treat both as empty.
 const r3 = (x?: number | null) => (x == null || !Number.isFinite(Number(x)) ? '' : Number(x).toFixed(3));
@@ -54,24 +54,31 @@ export function findNodes(steps: Step[]) {
   return { slope, nodes: final, flattest: byFlat[0], steepest: byFlat[byFlat.length - 1] };
 }
 
+/** Ladders group by what matters most for a firearm: rifle, cartridge, bullet and powder.
+ *  Primer, brass and seating can vary inside a ladder; the card lets the user filter them. */
+export const ladderKey = (rifleId: string | undefined, l: LoadRecipe) => [rifleId || l.rifle_id, l.cartridge, l.bullet_id, l.powder_id].join('|');
+export const seatKey = (l: LoadRecipe) => [r3(l.bullet_jump_inches), r3(l.base_to_ogive_inches)].join('|');
+
+export function buildLadder(key: string, rs: Row[], min = 3): Ladder | undefined {
+  const steps = stepsOf(rs);
+  if (steps.length < min) return undefined;
+  const found = findNodes(steps);
+  const { slope, flattest, steepest } = found;
+  const nodes = steps.length >= 4 ? found.nodes : []; // 3 charges is enough to chart, not to call a node
+  const withSd = steps.filter((s) => s.sd !== undefined && s.n >= 3);
+  const withG = steps.filter((s) => s.groupMoa !== undefined);
+  return {
+    key, rifleId: rs[0].rifleId, load: rs[0].load!, steps, slope, nodes, flattest, steepest, rows: rs,
+    bestSd: withSd.sort((a, b) => a.sd! - b.sd!)[0], bestGroup: withG.sort((a, b) => a.groupMoa! - b.groupMoa!)[0],
+    singleShot: steps.every((s) => s.n === 1),
+  };
+}
+
 export function findLadders(rows: Row[]): Ladder[] {
   const fam = new Map<string, Row[]>();
-  rows.forEach((r) => { if (r.load && r.load.powder_charge_grains != null) { const k = familyKey(r.rifleId, r.load); fam.set(k, [...(fam.get(k) || []), r]); } });
+  rows.forEach((r) => { if (r.load && r.load.powder_charge_grains != null) { const k = ladderKey(r.rifleId, r.load); fam.set(k, [...(fam.get(k) || []), r]); } });
   const out: Ladder[] = [];
-  fam.forEach((rs, key) => {
-    const steps = stepsOf(rs);
-    if (steps.length < 3) return;
-    const found = findNodes(steps);
-    const { slope, flattest, steepest } = found;
-    const nodes = steps.length >= 4 ? found.nodes : []; // 3 charges is enough to chart, not to call a node
-    const withSd = steps.filter((s) => s.sd !== undefined && s.n >= 3);
-    const withG = steps.filter((s) => s.groupMoa !== undefined);
-    out.push({
-      key, rifleId: rs[0].rifleId, load: rs[0].load!, steps, slope, nodes, flattest, steepest,
-      bestSd: withSd.sort((a, b) => a.sd! - b.sd!)[0], bestGroup: withG.sort((a, b) => a.groupMoa! - b.groupMoa!)[0],
-      singleShot: steps.every((s) => s.n === 1),
-    });
-  });
+  fam.forEach((rs, key) => { const l = buildLadder(key, rs); if (l) out.push(l); });
   return out.sort((a, b) => b.steps.length - a.steps.length);
 }
 

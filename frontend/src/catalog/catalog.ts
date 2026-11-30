@@ -20,6 +20,27 @@ export const CARTRIDGES: Cartridge[] = [
   { name: '.350 Legend', bullet_dia: 0.355 }, { name: '.375 H&H Magnum', bullet_dia: 0.375 }, { name: '.45-70 Government', bullet_dia: 0.458 },
   { name: '9mm Luger', bullet_dia: 0.355, aliases: ['9mm', '9x19'] }, { name: '.40 S&W', bullet_dia: 0.4 }, { name: '10mm Auto', bullet_dia: 0.4 },
   { name: '.357 Magnum', bullet_dia: 0.357 }, { name: '.44 Magnum', bullet_dia: 0.429 }, { name: '.45 ACP', bullet_dia: 0.451 },
+  // More factory (commercial) chamberings.
+  { name: '.17 WSM', bullet_dia: 0.172 }, { name: '.22 Hornet', bullet_dia: 0.224 }, { name: '.222 Remington', bullet_dia: 0.224 }, { name: '.220 Swift', bullet_dia: 0.224 },
+  { name: '22 Nosler', bullet_dia: 0.224 }, { name: '22 ARC', bullet_dia: 0.224 }, { name: '5.7x28mm', bullet_dia: 0.224, aliases: ['5.7x28', '5.7'] },
+  { name: '6mm Remington', bullet_dia: 0.243 }, { name: '.240 Weatherby Magnum', bullet_dia: 0.243, aliases: ['240 wby'] }, { name: '6mm PPC', bullet_dia: 0.243 },
+  { name: '.25-06 Remington', bullet_dia: 0.257, aliases: ['25-06'] }, { name: '.257 Roberts', bullet_dia: 0.257 }, { name: '.257 Weatherby Magnum', bullet_dia: 0.257, aliases: ['257 wby'] }, { name: '25 Creedmoor', bullet_dia: 0.257 },
+  { name: '6.5x47 Lapua', bullet_dia: 0.264 }, { name: '6.5-300 Weatherby Magnum', bullet_dia: 0.264, aliases: ['6.5-300 wby'] }, { name: '.264 Winchester Magnum', bullet_dia: 0.264, aliases: ['264 win mag'] }, { name: '6.5 Weatherby RPM', bullet_dia: 0.264 },
+  { name: '6.8 SPC', bullet_dia: 0.277 }, { name: '.277 Fury', bullet_dia: 0.277, aliases: ['6.8x51'] }, { name: '.270 Weatherby Magnum', bullet_dia: 0.277, aliases: ['270 wby'] },
+  { name: '.280 Remington', bullet_dia: 0.284, aliases: ['280', '280 rem'] }, { name: '7x57 Mauser', bullet_dia: 0.284, aliases: ['7mm mauser'] }, { name: '7mm WSM', bullet_dia: 0.284 }, { name: '7mm STW', bullet_dia: 0.284 },
+  { name: '7mm Remington Ultra Magnum', bullet_dia: 0.284, aliases: ['7mm rum'] }, { name: '7mm Weatherby Magnum', bullet_dia: 0.284, aliases: ['7mm wby'] },
+  { name: '.30-30 Winchester', bullet_dia: 0.308, aliases: ['30-30'] }, { name: '.30 Carbine', bullet_dia: 0.308 }, { name: '.300 H&H Magnum', bullet_dia: 0.308, aliases: ['300 h&h'] },
+  { name: '.300 Remington Ultra Magnum', bullet_dia: 0.308, aliases: ['300 rum'] }, { name: '.300 Weatherby Magnum', bullet_dia: 0.308, aliases: ['300 wby'] }, { name: '.30-378 Weatherby Magnum', bullet_dia: 0.308, aliases: ['30-378'] },
+  { name: '.300 Remington SAUM', bullet_dia: 0.308, aliases: ['300 saum'] }, { name: '30 Nosler', bullet_dia: 0.308 }, { name: ".300 HAM'R", bullet_dia: 0.308 },
+  { name: '7.62x54R', bullet_dia: 0.311 }, { name: '.303 British', bullet_dia: 0.311 }, { name: '8mm Mauser', bullet_dia: 0.323, aliases: ['8x57', '8x57 is'] }, { name: '.325 WSM', bullet_dia: 0.323 },
+  { name: '.338 Federal', bullet_dia: 0.338 }, { name: '.338 Remington Ultra Magnum', bullet_dia: 0.338, aliases: ['338 rum'] }, { name: '.340 Weatherby Magnum', bullet_dia: 0.338, aliases: ['340 wby'] },
+  { name: '33 Nosler', bullet_dia: 0.338 }, { name: '.338 ARC', bullet_dia: 0.338 }, { name: '8.6 Blackout', bullet_dia: 0.338 },
+  { name: '.35 Remington', bullet_dia: 0.358 }, { name: '.35 Whelen', bullet_dia: 0.358 }, { name: '.358 Winchester', bullet_dia: 0.358 }, { name: '.360 Buckhammer', bullet_dia: 0.358 },
+  { name: '9.3x62', bullet_dia: 0.366 }, { name: '.375 Ruger', bullet_dia: 0.375 }, { name: '.416 Rigby', bullet_dia: 0.416 }, { name: '.416 Remington Magnum', bullet_dia: 0.416 },
+  { name: '.444 Marlin', bullet_dia: 0.429 }, { name: '.450 Bushmaster', bullet_dia: 0.452 }, { name: '.458 SOCOM', bullet_dia: 0.458 }, { name: '.458 Winchester Magnum', bullet_dia: 0.458 },
+  { name: '.380 ACP', bullet_dia: 0.355, aliases: ['380 auto'] }, { name: '.357 SIG', bullet_dia: 0.355 }, { name: '.38 Special', bullet_dia: 0.357, aliases: ['38 spl'] },
+  { name: '.41 Remington Magnum', bullet_dia: 0.41, aliases: ['41 mag'] }, { name: '.44 Special', bullet_dia: 0.429 }, { name: '.45 Colt', bullet_dia: 0.452, aliases: ['45 long colt'] },
+  { name: '.454 Casull', bullet_dia: 0.452 }, { name: '.460 S&W Magnum', bullet_dia: 0.452 }, { name: '.500 S&W Magnum', bullet_dia: 0.5 },
 ];
 const norm = (s: string) => s.toLowerCase().replace(/[^a-z0-9.]/g, '').replace(/^\./, '');
 export function canonicalCartridge(input?: string): string | undefined {
@@ -60,7 +81,12 @@ const B: [string, string, string, number, number[]][] = [
   ['Lapua', 'Scenar-L', 'Match', 0.243, [105]], ['Lapua', 'Scenar-L', 'Match', 0.264, [120, 136]], ['Lapua', 'Scenar-L', 'Match', 0.308, [155, 175]], ['Lapua', 'Scenar', 'Match', 0.338, [250, 300]],
   ['Cutting Edge', 'MTH', 'Hunting', 0.264, [115, 130]], ['Cutting Edge', 'MTH', 'Hunting', 0.308, [150, 180]],
   ['Speer', 'Gold Dot', 'Handgun', 0.355, [115, 124, 147]], ['Speer', 'Hot-Cor SP', 'Hunting', 0.308, [150, 165, 180]],
-  ['Sierra', 'Sports Master JHP', 'Handgun', 0.355, [115, 125]], ['Hornady', 'HAP', 'Handgun', 0.355, [115, 121, 125]],
+  ['Sierra', 'Sports Master JHP', 'Handgun', 0.355, [115, 125]], ['Hornady', 'HAP', 'Handgun', 0.355, [115, 121, 125]],  // Federal component bullets, per federalpremium.com/reloading/bullets (29 products, Nov 2026).
+  ['Federal', 'Terminal Ascent', 'Hunting', 0.264, [130]], ['Federal', 'Terminal Ascent', 'Hunting', 0.277, [136]], ['Federal', 'Terminal Ascent', 'Hunting', 0.284, [155]], ['Federal', 'Terminal Ascent', 'Hunting', 0.308, [175, 200]],
+  ['Federal', 'Trophy Bonded Tip', 'Hunting', 0.277, [130, 140]], ['Federal', 'Trophy Bonded Tip', 'Hunting', 0.284, [140, 160]], ['Federal', 'Trophy Bonded Tip', 'Hunting', 0.308, [165, 180]], ['Federal', 'Trophy Bonded Tip', 'Hunting', 0.338, [200]],
+  ['Federal', 'Fusion', 'Hunting', 0.224, [90]], ['Federal', 'Fusion', 'Hunting', 0.264, [140]], ['Federal', 'Fusion', 'Hunting', 0.277, [130, 150]], ['Federal', 'Fusion', 'Hunting', 0.284, [140, 160, 175]], ['Federal', 'Fusion', 'Hunting', 0.308, [150, 180]],
+  ['Federal', 'Trophy Bonded Bear Claw', 'Hunting', 0.375, [250, 300]], ['Federal', 'Trophy Bonded Bear Claw', 'Hunting', 0.416, [400]], ['Federal', 'Trophy Bonded Bear Claw', 'Hunting', 0.474, [500]],
+  ['Federal', 'Trophy Bonded Sledgehammer Solid', 'Hunting', 0.375, [300]], ['Federal', 'Trophy Bonded Sledgehammer Solid', 'Hunting', 0.416, [400]], ['Federal', 'Trophy Bonded Sledgehammer Solid', 'Hunting', 0.458, [500]], ['Federal', 'Trophy Bonded Sledgehammer Solid', 'Hunting', 0.474, [500]],
 ];
 const slug = (s: string) => s.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/(^-|-$)/g, '');
 const bullets: CatalogItem[] = B.flatMap(([m, line, t, d, ws]) => ws.map((w) => ({ key: `bullet:${slug(m)}:${slug(line)}:${d}:${w}`, type: 'bullet' as const, manufacturer: m, product_name: `${line} ${w} gr`, caliber_or_size: `${d.toFixed(3)}"`, weight_grains: w, bullet_diameter_inches: d, bullet_type: t })));
@@ -102,16 +128,16 @@ export const GEN_CASES: CatalogItem[] = g.cases.map((c) => ({ ...caseItem(c.manu
 const merge = (...lists: CatalogItem[][]) => { const m = new Map<string, CatalogItem>(); lists.flat().forEach((i) => m.set(i.key, { ...m.get(i.key), ...i })); return [...m.values()]; };
 export const CATALOG: CatalogItem[] = merge(bullets, genBullets, powders, genPowders, primers, genPrimers);
 export const CATALOG_COUNTS = { bullets: CATALOG.filter((i) => i.type === 'bullet').length, powders: CATALOG.filter((i) => i.type === 'powder').length, primers: CATALOG.filter((i) => i.type === 'primer').length, cases: GEN_CASES.length };
-export function searchCatalog(type: CatalogType, q: string, opts?: { diameter?: number; cartridge?: string }): CatalogItem[] {
+export function searchCatalog(type: CatalogType, q: string, opts?: { diameter?: number; cartridge?: string; limit?: number }): CatalogItem[] {
   if (type === 'case') {
     const c = opts?.cartridge || '';
     const words0 = q.toLowerCase().split(/\s+/).filter(Boolean);
     const specific = GEN_CASES.filter((i) => !c || sameCartridge(i.caliber_or_size, c));
     const generic = c ? CASE_BRANDS.filter((b) => !specific.some((x) => x.manufacturer === b)).map((b) => caseItem(b, c)) : [];
-    return [...specific, ...generic].filter((i) => words0.every((w) => `${i.manufacturer} ${i.product_name}`.toLowerCase().includes(w))).slice(0, 60);
+    return [...specific, ...generic].filter((i) => words0.every((w) => `${i.manufacturer} ${i.product_name}`.toLowerCase().includes(w))).slice(0, opts?.limit ?? 60);
   }
   const words = q.toLowerCase().split(/\s+/).filter(Boolean);
-  return CATALOG.filter((i) => i.type === type && (!opts?.diameter || !i.bullet_diameter_inches || Math.abs(i.bullet_diameter_inches - opts.diameter) < 0.0015) && words.every((w) => `${i.manufacturer} ${i.product_name} ${i.caliber_or_size || ''} ${i.bullet_type || ''}`.toLowerCase().includes(w))).slice(0, 60);
+  return CATALOG.filter((i) => i.type === type && (!opts?.diameter || !i.bullet_diameter_inches || Math.abs(i.bullet_diameter_inches - opts.diameter) < 0.0015) && words.every((w) => `${i.manufacturer} ${i.product_name} ${i.caliber_or_size || ''} ${i.bullet_type || ''}`.toLowerCase().includes(w))).slice(0, opts?.limit ?? 60);
 }
 let CUSTOM: Cartridge[] = [];
 export const setCustomCartridges = (c: Cartridge[]) => { CUSTOM = c; };
