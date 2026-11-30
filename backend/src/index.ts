@@ -39,7 +39,7 @@ async function auth(req: Request, res: Response, next: NextFunction) {
   next();
 }
 
-app.get('/health', (_req, res) => res.json({ ok: true, service: 'load-ledger-api', time: new Date().toISOString() }));
+app.get('/health', (_req, res) => res.json({ ok: true, service: 'load-ledger-api', version: process.env.RENDER_GIT_COMMIT?.slice(0, 7), time: new Date().toISOString() }));
 
 // Push: client sends locally-saved records; upsert in FK-safe order. Last write wins by updated_at.
 app.post('/api/sync/push', auth, async (req, res) => {
@@ -50,6 +50,9 @@ app.post('/api/sync/push', auth, async (req, res) => {
     const rows = changes[table];
     if (!rows?.length) continue;
     const clean = rows.map(({ _dirty, ...r }: any) => ({ ...r, user_id: userId }));
+    // In a batch upsert, a column missing from one row becomes NULL. Loads saved before factory ammo
+    // existed have no is_factory, which the database requires, so treat missing as "handload".
+    if (table === 'load_recipes') for (const r of clean) r.is_factory ??= false;
     const { error } = await db.from(table).upsert(clean, { onConflict: 'id' });
     if (error) return res.status(400).json({ error: `${table}: ${error.message}`, results });
     results[table] = clean.length;
