@@ -1,3 +1,5 @@
+import { sortBy } from '../lib/sort';
+import { askText } from './Dialog';
 import { useState } from 'react';
 import { useLiveQuery } from 'dexie-react-hooks';
 import { db, alive, save, type Component } from '../data/db';
@@ -43,7 +45,7 @@ export function LibrarySearch({ type, diameter, cartridge, onPick, onQuickAdd }:
 export function ComponentField({ type, value, lotValue, onChange, diameter, cartridge, showLot = true }: { type: CatalogType; value?: string; lotValue?: string; onChange: (componentId?: string, lotId?: string) => void; diameter?: number; cartridge?: string; showLot?: boolean }) {
   const { s } = useSettings();
   const libOn = s.libraryMode === 'on';
-  const mine = alive(useLiveQuery(() => db.components.where('type').equals(type).toArray(), [type]));
+  const mine = sortBy(alive(useLiveQuery(() => db.components.where('type').equals(type).toArray(), [type])), componentLabel);
   const lots = alive(useLiveQuery(async () => (value ? await db.component_lots.where('component_id').equals(value).toArray() : []), [value]));
   const [open, setOpen] = useState(false);
   const [allBrass, setAllBrass] = useState(false);
@@ -75,7 +77,7 @@ export function ComponentField({ type, value, lotValue, onChange, diameter, cart
             <option value="">Lot (optional)</option>
             {lots.map((l) => <option key={l.id} value={l.id}>Lot {l.lot_number}</option>)}
           </select>
-          <button type="button" className="btn small" onClick={async () => { const n = prompt('New lot number'); if (n) onChange(value, await save('component_lots', { component_id: value, lot_number: n })); }}>+ Lot</button>
+          <button type="button" className="btn small" onClick={async () => { const n = await askText('New lot number'); if (n) onChange(value, await save('component_lots', { component_id: value, lot_number: n })); }}>+ Lot</button>
         </div>
       )}
     </div>

@@ -1,3 +1,5 @@
+import { sortBy } from '../lib/sort';
+import { ask, askText } from '../ui/Dialog';
 import { useLiveQuery } from 'dexie-react-hooks';
 import { useState } from 'react';
 import { db, alive, save, remove, type ComponentLot } from '../data/db';
@@ -42,9 +44,9 @@ export default function Brass() {
   ]);
   if (edit) return <LotEditor lot={edit} isCase={comps.find((c) => c.id === edit.component_id)?.type === 'case'} onDone={() => setEdit(null)} />;
   const hit = (c: (typeof comps)[number]) => { const ls = lots.filter((l) => l.component_id === c.id); return search.match([componentLabel(c), c.type, c.caliber_or_size, ...ls.map((l) => l.lot_number)], { type: c.type, cart: c.caliber_or_size, alert: [...(ls.some((l) => lotAlert(l, c.type)) ? ['alert'] : []), ...(ls.length ? ['lots'] : [])], source: isSample(c.notes) ? 'sample' : 'mine' }); };
-  const allCases = comps.filter((c) => c.type === 'case'), allOthers = comps.filter((c) => c.type !== 'case');
+  const allCases = sortBy(comps.filter((c) => c.type === 'case'), componentLabel), allOthers = sortBy(comps.filter((c) => c.type !== 'case'), componentLabel);
   const cases = allCases.filter(hit), others = allOthers.filter(hit);
-  const newLot = async (component_id: string) => { const n = prompt('Lot / batch name', 'Batch 1'); if (n) setEdit(await db.component_lots.get(await save('component_lots', { component_id, lot_number: n, times_fired: 0 })) as ComponentLot); };
+  const newLot = async (component_id: string) => { const n = await askText('Lot / batch name', 'Batch 1'); if (n) setEdit(await db.component_lots.get(await save('component_lots', { component_id, lot_number: n, times_fired: 0 })) as ComponentLot); };
   return (
     <div className="stack">
       <BuildNav />
@@ -63,7 +65,7 @@ export default function Brass() {
                   <button className="btn small primary" onClick={() => save('component_lots', { ...l, times_fired: (l.times_fired ?? 0) + 1 })}>+1 firing</button>
                   <button className="btn small" onClick={() => save('component_lots', { ...l, last_annealed_after: l.times_fired ?? 0 })}>Annealed now</button>
                   <button className="btn small" onClick={() => setEdit(l)}>Edit</button>
-                  <button className="btn small" onClick={() => (!s.confirmDeletes || confirm('Delete this batch?')) && remove('component_lots', l.id)}>Delete</button>
+                  <button className="btn small" onClick={async () => (!s.confirmDeletes || await ask('Delete this batch?')) && remove('component_lots', l.id)}>Delete</button>
                 </div>
               </div>); })}
           </section>

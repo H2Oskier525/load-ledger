@@ -1,3 +1,4 @@
+import { DialogHost } from './ui/Dialog';
 import { useEffect, useState } from 'react';
 import { BrowserRouter, Routes, Route, NavLink } from 'react-router-dom';
 import type { Session } from '@supabase/supabase-js';
@@ -68,6 +69,7 @@ export default function App() {
       <nav className="tabs">
         <NavLink to="/" end>Home</NavLink><NavLink to="/loads" className={({ isActive }) => (isActive || /^\/(components|brass|rifles)/.test(location.pathname) ? 'active' : '')}>Build</NavLink><NavLink to="/shoot" className={({ isActive }) => (isActive || /^\/(sessions|strings)/.test(location.pathname) ? 'active' : '')}>Shoot</NavLink><NavLink to="/analytics">Analyze</NavLink><NavLink to="/library">Library</NavLink>
       </nav>
+      <DialogHost />
     </BrowserRouter>
     </SettingsProvider>
   );

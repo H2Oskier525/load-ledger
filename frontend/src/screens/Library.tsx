@@ -1,3 +1,4 @@
+import { ask } from '../ui/Dialog';
 import { useState } from 'react';
 import { useLiveQuery } from 'dexie-react-hooks';
 import { db, alive, save, remove, type LibraryNote } from '../data/db';
@@ -78,7 +79,7 @@ export default function Library() {
             <div className="muted small">{[n.cartridge, n.component_ref, n.tags].filter(Boolean).join(' · ')}</div>
             {n.body && <p className="pre">{n.body}</p>}
             {n.source_url && <a className="link small" href={n.source_url} target="_blank" rel="noreferrer">Open source</a>}
-            <div className="chips"><button className="btn small" onClick={() => setEdit(n)}>Edit</button><button className="btn small" onClick={() => (!s.confirmDeletes || confirm('Delete entry?')) && remove('library_notes', n.id)}>Delete</button></div>
+            <div className="chips"><button className="btn small" onClick={() => setEdit(n)}>Edit</button><button className="btn small" onClick={async () => (!s.confirmDeletes || await ask('Delete entry?')) && remove('library_notes', n.id)}>Delete</button></div>
           </div>
         ))}
       </>}
