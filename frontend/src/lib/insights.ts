@@ -8,7 +8,8 @@ export interface Step { charge: number; n: number; strings: number; avg: number;
 export interface Node { from: number; to: number; center: number; spread: number; perGrain: number; steps: number }
 export interface Ladder { key: string; rifleId?: string; load: LoadRecipe; steps: Step[]; slope: number; nodes: Node[]; flattest?: Node; steepest?: Node; bestSd?: Step; bestGroup?: Step; singleShot: boolean }
 
-const r3 = (x?: number) => (x === undefined ? '' : x.toFixed(3));
+// Synced rows use null for empty values, local rows use undefined; treat both as empty.
+const r3 = (x?: number | null) => (x == null || !Number.isFinite(Number(x)) ? '' : Number(x).toFixed(3));
 /** Everything about a load except the charge (and optionally one component type). */
 export const familyKey = (rifleId: string | undefined, l: LoadRecipe, omit?: 'bullet' | 'powder' | 'primer' | 'case') =>
   [rifleId || l.rifle_id, l.cartridge, omit !== 'bullet' && l.bullet_id, omit !== 'powder' && l.powder_id, omit !== 'primer' && l.primer_id, omit !== 'case' && l.case_id, r3(l.bullet_jump_inches), r3(l.base_to_ogive_inches)].join('|');
@@ -21,7 +22,7 @@ export function stepsOf(rows: Row[]): Step[] {
   return [...by.entries()].sort((a, b) => a[0] - b[0]).map(([charge, rs]) => {
     const st = velocityStats(rs.flatMap((r) => r.v));
     const gm = rs.map((r) => moa(r.f.group_size_inches, r.f.target_distance_yards)).filter((x): x is number => x !== undefined);
-    const gi = rs.map((r) => r.f.group_size_inches).filter((x): x is number => x !== undefined);
+    const gi = rs.map((r) => r.f.group_size_inches).filter((x): x is number => x != null && Number.isFinite(Number(x))).map(Number);
     return { charge, n: st.n, strings: rs.length, avg: st.avg!, sd: st.sd, es: st.n > 1 ? st.es : undefined, groupMoa: mean(gm), groupIn: mean(gi), dist: rs[0].f.target_distance_yards, loadIds: [...new Set(rs.map((r) => r.load!.id))] };
   });
 }
@@ -55,7 +56,7 @@ export function findNodes(steps: Step[]) {
 
 export function findLadders(rows: Row[]): Ladder[] {
   const fam = new Map<string, Row[]>();
-  rows.forEach((r) => { if (r.load && r.load.powder_charge_grains !== undefined) { const k = familyKey(r.rifleId, r.load); fam.set(k, [...(fam.get(k) || []), r]); } });
+  rows.forEach((r) => { if (r.load && r.load.powder_charge_grains != null) { const k = familyKey(r.rifleId, r.load); fam.set(k, [...(fam.get(k) || []), r]); } });
   const out: Ladder[] = [];
   fam.forEach((rs, key) => {
     const steps = stepsOf(rs);
