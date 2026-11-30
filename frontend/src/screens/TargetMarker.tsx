@@ -18,6 +18,7 @@ export default function TargetMarker() {
   const [t, setT] = useState<TargetAnalysis>({ holes: [] });
   const [mode, setMode] = useState<Mode>('scale');
   const [zoom, setZoom] = useState(1);
+  const [panning, setPanning] = useState(false); // Move photo: touches scroll the photo instead of adding marks
   const [sel, setSel] = useState<{ kind: 'hole' | 'a' | 'b'; i?: number } | null>(null);
   const [pending, setPending] = useState<Pt | null>(null);
   const [inches, setInches] = useState('1');
@@ -38,7 +39,7 @@ export default function TargetMarker() {
   const near = (p: Pt, q?: Pt) => q && dist(p, q) * k < HIT;
 
   const onDown = (e: React.PointerEvent) => {
-    if (!img || !img.naturalWidth) return;
+    if (panning || !img || !img.naturalWidth) return;
     dragging.current = true;
     const p = toNat(e);
     if (mode === 'scale') {
@@ -54,7 +55,7 @@ export default function TargetMarker() {
     setSel({ kind: 'hole', i: t.holes.length });
   };
   const onMove = (e: React.PointerEvent) => {
-    if (!sel || !img || !dragging.current) return;
+    if (panning || !sel || !img || !dragging.current) return;
     const p = toNat(e);
     if (sel.kind === 'hole') setT({ ...t, holes: t.holes.map((h, j) => (j === sel.i ? p : h)) });
     else if (t.scale) setT({ ...t, scale: { ...t.scale, [sel.kind]: p } });
@@ -95,8 +96,13 @@ export default function TargetMarker() {
         <p className="muted small">Tap the center of each hole to add it. Tap a mark to select it, drag to move, or remove it.</p>
       )}
       <div className="row"><label className="muted small">Zoom</label><input type="range" min={1} max={4} step={0.25} value={zoom} onChange={(e) => setZoom(Number(e.target.value))} /></div>
+      <div className="seg">
+        <button className={!panning ? 'on' : ''} onClick={() => setPanning(false)}>Mark</button>
+        <button className={panning ? 'on' : ''} onClick={() => { setPanning(true); setPending(null); dragging.current = false; }}>Move photo</button>
+      </div>
+      {panning && <p className="muted small">Drag to move around the photo. Tap Mark when you're ready to add or adjust points.</p>}
       <div className="target-wrap">
-        <div className="target-canvas" style={{ width: `${zoom * 100}%` }} onPointerDown={onDown} onPointerMove={onMove} onPointerUp={() => { dragging.current = false; if (mode === 'scale') setSel(null); }} onPointerLeave={() => { dragging.current = false; }}>
+        <div className={`target-canvas${panning ? ' panning' : ''}`} style={{ width: `${zoom * 100}%` }} onPointerDown={onDown} onPointerMove={onMove} onPointerUp={() => { dragging.current = false; if (mode === 'scale') setSel(null); }} onPointerLeave={() => { dragging.current = false; }}>
           <img ref={imgRef} src={url} alt="Target" draggable={false} onLoad={measure} />
           <svg className="overlay">
             {t.scale && <line x1={t.scale.a.x * k} y1={t.scale.a.y * k} x2={t.scale.b.x * k} y2={t.scale.b.y * k} className="scale-line" />}
