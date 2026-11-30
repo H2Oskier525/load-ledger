@@ -44,9 +44,13 @@ function FactoryForm({ initial, onDone }: { initial: Partial<LoadRecipe>; onDone
   const [v, setV] = useState<Partial<LoadRecipe>>({ ...initial, is_factory: true });
   const set = (p: Partial<LoadRecipe>) => setV((x) => ({ ...x, ...p }));
   const lines = (v.ammo_brand && FACTORY_LINES[v.ammo_brand]) || [];
+  const dia = cartridgeDiameter(v.cartridge);
+  const bullet = useLiveQuery(() => (v.bullet_id ? db.components.get(v.bullet_id) : undefined), [v.bullet_id]);
+  const bl = bullet ? componentLabel(bullet) : undefined, br = v.ammo_brand?.trim() || '';
+  const bulletName = bl && br && bl.toLowerCase().startsWith(br.toLowerCase() + ' ') ? bl.slice(br.length + 1) : bl;
   const num = (k: 'box_velocity_fps' | 'box_barrel_inches', label: string, ph: string) => <label className="field"><span>{label}</span><input type="number" inputMode="decimal" step="any" placeholder={ph} value={v[k] ?? ''} onChange={(e) => set({ [k]: e.target.value === '' ? undefined : Number(e.target.value) })} /></label>;
   return (
-    <form className="form" onSubmit={async (e) => { e.preventDefault(); await save('load_recipes', { ...v, is_factory: true, cartridge: canonicalCartridge(v.cartridge), name: v.name?.trim() || factoryName(v) }); onDone(); }}>
+    <form className="form" onSubmit={async (e) => { e.preventDefault(); await save('load_recipes', { ...v, is_factory: true, cartridge: canonicalCartridge(v.cartridge), name: v.name?.trim() || factoryName(v, bulletName) }); onDone(); }}>
       <h2>{v.id ? 'Edit factory ammo' : 'Add factory ammo'}</h2>
       <p className="muted small">Boxed ammunition you bought. Shoot strings with it like any load to check its velocity and groups in your rifle.</p>
       <label className="field"><span>Brand *</span><input required list="ammo-brands" value={v.ammo_brand || ''} placeholder="e.g. Hornady" onChange={(e) => set({ ammo_brand: e.target.value })} /></label>
@@ -55,13 +59,15 @@ function FactoryForm({ initial, onDone }: { initial: Partial<LoadRecipe>; onDone
       <datalist id="ammo-lines">{lines.map((l) => <option key={l} value={l} />)}</datalist>
       {lines.length > 0 && !v.ammo_product && <div className="chips">{lines.slice(0, 8).map((l) => <button type="button" key={l} className="pill" onClick={() => set({ ammo_product: l })}>{l}</button>)}</div>}
       <label className="field"><span>Cartridge *</span><CartridgeInput required value={v.cartridge} onChange={(c) => set({ cartridge: c })} /></label>
-      <label className="field"><span>Bullet (from the box)</span><input value={v.ammo_bullet || ''} placeholder="e.g. 200 gr ELD-X" onChange={(e) => set({ ammo_bullet: e.target.value })} /></label>
+      <ComponentField showLot={false} type="bullet" diameter={dia} value={v.bullet_id} onChange={(c) => set({ bullet_id: c })} />
+      <ComponentField showLot={false} type="case" cartridge={canonicalCartridge(v.cartridge)} value={v.case_id} onChange={(c) => set({ case_id: c })} />
+      <p className="muted small">Bullet and brass use the same lists as your handloads, so you can compare this box against loads with the same bullet and reuse the fired brass.</p>
       <div className="grid2">
         {num('box_velocity_fps', 'Box velocity (fps)', 'e.g. 2850')}
         {num('box_barrel_inches', 'Box test barrel (in)', 'e.g. 24')}
       </div>
       <label className="field"><span>Lot number</span><input value={v.ammo_lot || ''} placeholder="Printed inside the box flap" onChange={(e) => set({ ammo_lot: e.target.value })} /></label>
-      <label className="field"><span>Name</span><input value={v.name || ''} placeholder={factoryName(v) || 'Filled in from brand, line and bullet'} onChange={(e) => set({ name: e.target.value })} /></label>
+      <label className="field"><span>Name</span><input value={v.name || ''} placeholder={factoryName(v, bulletName) || 'Filled in from brand, line and bullet'} onChange={(e) => set({ name: e.target.value })} /></label>
       <label className="field"><span>Intended use</span><select value={v.intended_use || ''} onChange={(e) => set({ intended_use: e.target.value || undefined })}><option value="">—</option>{USES.map((u) => <option key={u}>{u}</option>)}</select></label>
       <label className="field"><span>Notes</span><textarea rows={3} value={v.notes || ''} onChange={(e) => set({ notes: e.target.value })} /></label>
       <button className="btn primary">Save factory ammo</button>
@@ -114,7 +120,7 @@ export default function Loads() {
     SOURCE,
   ]);
   if (edit) return edit.is_factory ? <FactoryForm initial={edit} onDone={() => setEdit(null)} /> : <LoadForm initial={edit} onDone={() => setEdit(null)} />;
-  const shown = rows.filter((r) => search.match([r.name, r.cartridge, c0(r.bullet_id), c0(r.powder_id), c0(r.primer_id), c0(r.case_id), r.powder_charge_grains, r.intended_use, r.notes, r.ammo_brand, r.ammo_product, r.ammo_bullet, r.ammo_lot], { kind: r.is_factory ? 'factory' : 'hand', cart: canonicalCartridge(r.cartridge), powder: c0(r.powder_id), bullet: c0(r.bullet_id), source: isSample(r.notes) ? 'sample' : 'mine' }));
+  const shown = rows.filter((r) => search.match([r.name, r.cartridge, c0(r.bullet_id), c0(r.powder_id), c0(r.primer_id), c0(r.case_id), r.powder_charge_grains, r.intended_use, r.notes, r.ammo_brand, r.ammo_product, r.ammo_lot], { kind: r.is_factory ? 'factory' : 'hand', cart: canonicalCartridge(r.cartridge), powder: c0(r.powder_id), bullet: c0(r.bullet_id), source: isSample(r.notes) ? 'sample' : 'mine' }));
   const byCart = shown.reduce<Record<string, LoadRecipe[]>>((a, r) => { const k = canonicalCartridge(r.cartridge) || 'No cartridge set'; (a[k] ||= []).push(r); return a; }, {});
   const c = (id?: string) => componentLabel(comps.find((x) => x.id === id));
   return (
@@ -129,7 +135,7 @@ export default function Loads() {
           {list.map((r) => (
             <div key={r.id} className="card">
               <div className="row"><b>{r.name}</b>{r.is_factory && <span className="pill">Factory</span>}</div>
-              {r.is_factory ? <div className="muted">{[r.ammo_bullet, r.box_velocity_fps && `box ${r.box_velocity_fps} fps${r.box_barrel_inches ? ` (${r.box_barrel_inches}" barrel)` : ''}`, r.ammo_lot && `lot ${r.ammo_lot}`].filter(Boolean).join(' · ') || 'Factory ammo'}</div> :
+              {r.is_factory ? <div className="muted">{[c(r.bullet_id), c(r.case_id), r.box_velocity_fps && `box ${r.box_velocity_fps} fps${r.box_barrel_inches ? ` (${r.box_barrel_inches}" barrel)` : ''}`, r.ammo_lot && `lot ${r.ammo_lot}`].filter(Boolean).join(' · ') || 'Factory ammo'}</div> :
               <div className="muted">{[c(r.bullet_id), c(r.powder_id), r.powder_charge_grains && `${r.powder_charge_grains} gr`, r.cartridge_overall_length_inches && `COAL ${r.cartridge_overall_length_inches}`].filter(Boolean).join(' · ')}</div>}
               <div className="chips">
                 <button className="btn small primary" onClick={() => setEdit(r)}>Edit</button>

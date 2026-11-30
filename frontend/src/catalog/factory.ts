@@ -14,4 +14,4 @@ export const FACTORY_LINES: Record<string, string[]> = {
   Lapua: ['Scenar', 'Naturalis'],
 };
 export const FACTORY_BRANDS = Object.keys(FACTORY_LINES);
-export const factoryName = (l: { ammo_brand?: string; ammo_product?: string; ammo_bullet?: string }) => [l.ammo_brand, l.ammo_product, l.ammo_bullet].filter(Boolean).join(' ');
+export const factoryName = (l: { ammo_brand?: string; ammo_product?: string }, bullet?: string) => [l.ammo_brand, l.ammo_product, bullet].filter(Boolean).join(' ');
