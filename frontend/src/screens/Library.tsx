@@ -1,6 +1,8 @@
 import { useState } from 'react';
 import { useLiveQuery } from 'dexie-react-hooks';
 import { db, alive, save, remove, type LibraryNote } from '../data/db';
+import { useNavigate } from 'react-router-dom';
+import { FACTORY_LINES, FACTORY_BRANDS } from '../catalog/factory';
 import { CATALOG_COUNTS, CARTRIDGES, searchCatalog, sameCartridge, type CatalogType } from '../catalog/catalog';
 import { addFromCatalog, CartridgeInput, catalogDetail } from '../ui/ComponentPicker';
 import { useSettings } from '../lib/settings';
@@ -44,7 +46,9 @@ export default function Library() {
   const libOn = s.libraryMode !== 'hidden';
   const [tab, setTab] = useState<Tab>('notes');
   const [q, setQ] = useState(''); const [cart, setCart] = useState<string>();
-  const [ctype, setCtype] = useState<CatalogType>('bullet');
+  const [ctype, setCtype] = useState<CatalogType | 'ammo'>('bullet');
+  const [maker, setMaker] = useState('');
+  const nav = useNavigate();
   const [cf, setCf] = useState<CatFilter>({});
   const [edit, setEdit] = useState<Partial<LibraryNote> | null>(null);
   const [msg, setMsg] = useState('');
@@ -54,8 +58,9 @@ export default function Library() {
   const words = q.toLowerCase().split(/\s+/).filter(Boolean);
   const shown = notes.filter((n) => (!cart || sameCartridge(n.cartridge, cart)) && words.every((w) => `${n.title} ${n.body} ${n.component_ref} ${n.tags}`.toLowerCase().includes(w))).sort((a, b) => b.updated_at.localeCompare(a.updated_at));
   const dia = CARTRIDGES.find((c) => c.name === cart)?.bullet_dia;
-  const found = tab === 'components' ? searchCatalog(ctype, q, { diameter: ctype === 'bullet' ? dia : undefined, cartridge: cart, limit: 100000 }) : [];
-  const shownCat = sortCatalog(ctype, found.filter((i) => catalogMatch(ctype, i, cf)), cf.sort);
+  const found = tab === 'components' && ctype !== 'ammo' ? searchCatalog(ctype, q, { diameter: ctype === 'bullet' ? dia : undefined, cartridge: cart, limit: 100000 }) : [];
+  const shownCat = ctype === 'ammo' ? [] : sortCatalog(ctype, found.filter((i) => catalogMatch(ctype, i, cf)), cf.sort);
+  const ammo = FACTORY_BRANDS.filter((b) => !maker || b === maker).flatMap((b) => FACTORY_LINES[b].map((l) => [b, l] as const)).filter(([b, l]) => words.every((w) => `${b} ${l}`.toLowerCase().includes(w)));
   return (
     <div className="stack">
       <h2>Library</h2>
@@ -79,7 +84,14 @@ export default function Library() {
       </>}
 
       {tab === 'components' && libOn && <>
-        <div className="seg small">{(['bullet', 'powder', 'primer', 'case'] as CatalogType[]).map((t) => <button key={t} className={ctype === t ? 'on' : ''} onClick={() => { setCtype(t); setCf({}); }}>{t === 'case' ? 'Brass' : t[0].toUpperCase() + t.slice(1) + 's'}</button>)}</div>
+        <div className="seg small">{(['bullet', 'powder', 'primer', 'case', 'ammo'] as const).map((t) => <button key={t} className={ctype === t ? 'on' : ''} onClick={() => { setCtype(t); setCf({}); }}>{t === 'case' ? 'Brass' : t === 'ammo' ? 'Factory ammo' : t[0].toUpperCase() + t.slice(1) + 's'}</button>)}</div>
+        {ctype === 'ammo' ? <>
+        <p className="muted small">Boxed ammunition product lines. Tap Use to record a box you bought, then shoot strings with it to check velocity and groups in your rifle.</p>
+        <div className="grid2"><input placeholder="Search…" value={q} onChange={(e) => setQ(e.target.value)} /><select value={maker} onChange={(e) => setMaker(e.target.value)}><option value="">All makers</option>{FACTORY_BRANDS.map((b) => <option key={b}>{b}</option>)}</select></div>
+        <p className="muted small">{ammo.length} product {ammo.length === 1 ? 'line' : 'lines'}</p>
+        <div className="results tall">{ammo.map(([b, l]) => <div key={b + l} className="result row"><span><b>{b}</b> {l}</span><button className="btn small" onClick={() => nav(`/loads?factory=${encodeURIComponent(`${b}|${l}`)}`)}>Use</button></div>)}</div>
+        <p className="muted small">Product lines from the makers' ammunition pages (Hornady, Federal, Winchester, Remington, Nosler, Berger, Barnes, Sig Sauer, Norma, Black Hills, Lapua). Not listed? Add it from Build › Loads › Factory ammo and type it in.</p>
+        </> : <>
         <div className="grid2"><input placeholder="Search…" value={q} onChange={(e) => setQ(e.target.value)} />{(ctype === 'bullet' || ctype === 'case') && <CartridgeInput value={cart} onChange={setCart} />}</div>
         <CatalogFilters type={ctype} items={found} f={cf} setF={setCf} />
         {(cart || Object.values(cf).some(Boolean)) && <button className="btn small" onClick={() => { setCart(undefined); setCf({}); }}>Clear filters</button>}
@@ -89,6 +101,7 @@ export default function Library() {
           <div key={i.key} className="result row"><span><b>{i.manufacturer}</b> {i.product_name}<span className="muted"> {catalogDetail(i)}</span></span>
             <button className="btn small" onClick={async () => { await addFromCatalog(i); setMsg(`Added ${i.manufacturer} ${i.product_name} to your components.`); }}>Add</button></div>))}</div>
         <p className="muted small">{CATALOG_COUNTS.bullets} bullets · {CATALOG_COUNTS.powders} powders · {CATALOG_COUNTS.primers} primers · {CATALOG_COUNTS.cases} brass products, collected from maker catalogs and charts (Sierra, Hornady, Nosler, Speer, Barnes, Berger, Lapua, Hammer, Federal; Hodgdon burn-rate chart; CCI, Federal, Winchester, Remington; Hornady, Starline, Nosler, Lapua, Peterson, Alpha, Norma brass). Specs and BCs are as published; verify before relying on them. Missing something? Quick add it from Components.</p>
+      </>}
       </>}
 
       {tab === 'cartridges' && libOn && <>
