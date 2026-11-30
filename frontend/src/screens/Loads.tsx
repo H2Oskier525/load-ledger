@@ -132,7 +132,7 @@ export default function Loads() {
       {rows.length > 0 && search.box}
       {!rows.length && <p className="muted">No loads yet.</p>}
       {search.none(shown.length, rows.length)}
-      {Object.entries(byCart).sort(([a], [b]) => (a === 'No cartridge set' ? 1 : b === 'No cartridge set' ? -1 : a.localeCompare(b, undefined, { numeric: true, sensitivity: 'base' }))).map(([cart, list]) => (
+      {Object.entries(byCart).sort(([a], [b]) => (a === 'No cartridge set' ? 1 : b === 'No cartridge set' ? -1 : a.localeCompare(b, undefined, { sensitivity: 'base' }))).map(([cart, list]) => (
         <section key={cart}><h3>{cart}</h3>
           {list.map((r) => (
             <div key={r.id} className="card">
