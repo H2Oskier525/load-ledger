@@ -72,7 +72,7 @@ export default function TargetMarker() {
   };
 
   if (!url) return (
-    <div className="stack"><h2>Measure target</h2><p className="muted">Take or choose a photo of the target, straight on and flat.</p>
+    <div className="stack"><h2>Measure target</h2><p className="muted">Take or choose a photo of the target, straight on and flat. The photo stays on this phone; only the measurements sync.</p>
       <label className="btn primary big">Take / choose photo<input hidden type="file" accept="image/*" capture="environment" onChange={async (e) => { const file = e.target.files?.[0]; if (file) await db.photos.put({ id: f.id, blob: await preparePhoto(file), uploaded: 0 }); }} /></label>
       <button className="btn" onClick={() => nav(-1)}>Cancel</button></div>
   );

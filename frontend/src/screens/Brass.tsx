@@ -4,6 +4,7 @@ import { db, alive, save, remove, type ComponentLot } from '../data/db';
 import { componentLabel } from '../ui/ComponentPicker';
 import { useSettings } from '../lib/settings';
 import { BuildNav } from './Build';
+import { useListSearch } from '../ui/ListSearch';
 
 export const lotAlert = (l: ComponentLot, type?: string) =>
   type === 'case' && l.retire_after && (l.times_fired ?? 0) >= l.retire_after ? 'Reached retirement firings'
@@ -34,16 +35,20 @@ export default function Brass() {
   const lots = alive(useLiveQuery(() => db.component_lots.toArray()));
   const [edit, setEdit] = useState<ComponentLot | null>(null);
   const [tab, setTab] = useState<'case' | 'inv'>('case');
+  const search = useListSearch('Search brass, components, lots…');
   if (edit) return <LotEditor lot={edit} isCase={comps.find((c) => c.id === edit.component_id)?.type === 'case'} onDone={() => setEdit(null)} />;
-  const cases = comps.filter((c) => c.type === 'case');
-  const others = comps.filter((c) => c.type !== 'case');
+  const hit = (c: (typeof comps)[number]) => search.match(componentLabel(c), c.type, c.caliber_or_size, ...lots.filter((l) => l.component_id === c.id).map((l) => l.lot_number));
+  const allCases = comps.filter((c) => c.type === 'case'), allOthers = comps.filter((c) => c.type !== 'case');
+  const cases = allCases.filter(hit), others = allOthers.filter(hit);
   const newLot = async (component_id: string) => { const n = prompt('Lot / batch name', 'Batch 1'); if (n) setEdit(await db.component_lots.get(await save('component_lots', { component_id, lot_number: n, times_fired: 0 })) as ComponentLot); };
   return (
     <div className="stack">
       <BuildNav />
       <div className="seg"><button className={tab === 'case' ? 'on' : ''} onClick={() => setTab('case')}>Brass batches</button><button className={tab === 'inv' ? 'on' : ''} onClick={() => setTab('inv')}>Inventory</button></div>
+      {comps.length > 0 && search.box}
       {tab === 'case' && <>
-        {!cases.length && <p className="muted">Add a brass component (Components → Brass) to start tracking batches.</p>}
+        {search.none(cases.length, allCases.length)}
+        {!allCases.length && <p className="muted">Add a brass component (Components → Brass) to start tracking batches.</p>}
         {cases.map((c) => (
           <section key={c.id} className="card">
             <div className="row"><b>{componentLabel(c)}</b><button className="btn small" onClick={() => newLot(c.id)}>+ Batch</button></div>
@@ -69,7 +74,8 @@ export default function Brass() {
             <button className="pill add" onClick={() => newLot(c.id)}>+ lot</button>
           </div>
         ))}
-        {!others.length && <p className="muted">Add components first.</p>}
+        {search.none(others.length, allOthers.length)}
+        {!allOthers.length && <p className="muted">Add components first.</p>}
       </>}
     </div>
   );

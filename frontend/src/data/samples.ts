@@ -3,6 +3,7 @@
 // string's average and SD (not each shot), shots are rebuilt so the string's average and SD match the
 // published values (ES will not match exactly). Everything imported is tagged [sample] and can be removed.
 import { db, save, remove, alive, type TableName } from './db';
+import { CATALOG, CASE_BRANDS, GEN_CASES, caseItem, type CatalogItem } from '../catalog/catalog';
 
 export const SAMPLE_TAG = '[sample]';
 type C = [type: 'bullet' | 'powder' | 'primer' | 'case', manufacturer: string, name: string, weight?: number, dia?: number];
@@ -127,6 +128,41 @@ export function rebuildShots(avg: number, sd: number, n: number): number[] {
 }
 
 const tagged = (notes?: string) => !!notes && notes.includes(SAMPLE_TAG);
+const norm = (x?: string) => (x || '').toLowerCase().replace(/[^a-z0-9]+/g, '');
+
+// Sample names that the library spells differently.
+const ALIAS: Record<string, string> = {
+  'Federal|Gold Medal 210M': '210M Gold Medal Match', 'Federal|Gold Medal 215M': '215M Gold Medal Match',
+  'Remington|7½ Benchrest (SR)': '7 1/2 BR', 'Remington|7½ Benchrest': '7 1/2 BR', 'CCI|Large Rifle': 'LARGE RIFLE PRIMERS',
+};
+
+/** Library entry for a sample component, so samples show as linked instead of "Not linked". */
+export function matchCatalog([type, mfr, name, w, dia]: C): CatalogItem | undefined {
+  if (type === 'case') {
+    const cart = name.replace(/\s*brass$/i, '');
+    if (cart === name) return undefined;
+    const it = caseItem(mfr, cart);
+    return GEN_CASES.find((x) => x.key === it.key) || (CASE_BRANDS.some((b) => norm(b) === norm(mfr)) ? it : undefined);
+  }
+  const same = CATALOG.filter((i) => i.type === type && norm(i.manufacturer) === norm(mfr));
+  const want = norm(ALIAS[`${mfr}|${name}`] || name);
+  const exact = same.find((i) => norm(i.product_name) === want);
+  if (exact || type !== 'bullet' || !w || !dia) return exact;
+  const words = name.toLowerCase().split(/[^a-z0-9-]+/).filter((x) => x && x !== 'gr' && !/^[\d.]+$/.test(x));
+  if (!words.length) return undefined;
+  return same.find((i) => i.weight_grains === w && i.bullet_diameter_inches && Math.abs(i.bullet_diameter_inches - dia) < 0.0015 && words.every((x) => i.product_name.toLowerCase().includes(x)));
+}
+
+/** Reuse the user's own matching component if they have one; otherwise add a library-linked sample component. */
+async function sampleComponent(c: C, mine: { id: string; type: string; manufacturer?: string; product_name: string; catalog_key?: string }[]) {
+  const item = matchCatalog(c);
+  const own = mine.find((m) => m.type === c[0] && ((item && m.catalog_key === item.key) || norm(`${m.manufacturer}${m.product_name}`) === norm(`${c[1]}${c[2]}`)));
+  if (own) return own.id;
+  const base = { type: c[0], manufacturer: c[1], product_name: c[2], weight_grains: c[3], bullet_diameter_inches: c[4], notes: `${SAMPLE_TAG} Sample component` };
+  if (!item) return save('components', { ...base, is_quick_add: true });
+  const { key, manufacturer, product_name, caliber_or_size, weight_grains, bullet_diameter_inches, bullet_type } = item;
+  return save('components', { ...base, manufacturer, product_name, caliber_or_size, weight_grains, bullet_diameter_inches, bullet_type, catalog_key: key, is_quick_add: false });
+}
 
 export async function hasSampleData() {
   return (await db.range_sessions.toArray()).some((r) => !r.deleted_at && tagged(r.notes));
@@ -135,10 +171,11 @@ export async function hasSampleData() {
 export async function importSamples(onProgress?: (msg: string) => void) {
   await removeSamples();
   const compIds = new Map<string, string>();
+  const mine = alive(await db.components.toArray()).filter((r) => !tagged(r.notes));
   const comp = async (c?: C) => {
     if (!c) return undefined;
     const key = c.join('|');
-    if (!compIds.has(key)) compIds.set(key, await save('components', { type: c[0], manufacturer: c[1], product_name: c[2], weight_grains: c[3], bullet_diameter_inches: c[4], is_quick_add: true, notes: `${SAMPLE_TAG} Sample component` }));
+    if (!compIds.has(key)) compIds.set(key, await sampleComponent(c, mine));
     return compIds.get(key);
   };
   const rifleIds = new Map<string, string>();

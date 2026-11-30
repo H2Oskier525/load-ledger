@@ -24,9 +24,9 @@ export default function Session() {
   };
   return (
     <div className="stack">
-      <RecordForm<RangeSession> key={s.id} submitLabel="Save session details" initial={s} onSubmit={(v) => save('range_sessions', { ...s, ...v })} fields={[
+      <RecordForm<RangeSession> key={s.id} autoSave submitLabel="Save session details" initial={s} onSubmit={async (v) => { const cur = await db.range_sessions.get(s.id); await save('range_sessions', { ...cur, ...v }); }} fields={[
         { name: 'session_date', label: 'Date', type: 'date', required: true },
-        { name: 'rifle_id', label: 'Rifle (loads are filtered to its cartridge)', type: 'select', options: rifles },
+        { name: 'rifle_id', label: 'Rifle (loads are filtered to its cartridge)', type: 'select', searchable: true, options: rifles },
         { name: 'range_name', label: 'Range' }, { name: 'location', label: 'Location' },
         { name: 'notes', label: 'Notes', type: 'textarea' },
       ]} />

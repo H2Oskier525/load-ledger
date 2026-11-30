@@ -5,6 +5,7 @@ import { db, alive, save, remove, type Rifle } from '../data/db';
 import { CartridgeInput } from '../ui/ComponentPicker';
 import { canonicalCartridge, sameCartridge } from '../catalog/catalog';
 import { useSettings } from '../lib/settings';
+import { useListSearch } from '../ui/ListSearch';
 
 const F: [keyof Rifle, string, string?][] = [['manufacturer', 'Manufacturer'], ['model', 'Model'], ['barrel_length_inches', 'Barrel length (in)', 'n'], ['twist_rate', 'Twist rate (e.g. 1:8)'], ['barrel_round_count', 'Barrel round count', 'n']];
 
@@ -13,6 +14,7 @@ export default function Rifles() {
   const rows = alive(useLiveQuery(() => db.rifles.toArray()));
   const loads = alive(useLiveQuery(() => db.load_recipes.toArray()));
   const [edit, setEdit] = useState<Partial<Rifle> | null>(null);
+  const search = useListSearch('Search rifles or cartridge…');
   if (edit) return (
     <form className="form" onSubmit={async (e) => { e.preventDefault(); const cart = canonicalCartridge(edit.cartridge || edit.caliber); await save('rifles', { ...edit, cartridge: cart, caliber: cart }); setEdit(null); }}>
       <h2>{edit.id ? 'Edit rifle' : 'New rifle'}</h2>
@@ -27,7 +29,9 @@ export default function Rifles() {
     <div className="stack">
       <BuildNav />
       <div className="row"><h2>Rifles</h2><button className="btn primary" onClick={() => setEdit({})}>Add rifle</button></div>
-      {rows.map((r) => (
+      {rows.length > 0 && search.box}
+      {search.none(rows.filter((r) => search.match(r.name, r.cartridge, r.caliber, r.manufacturer, r.model, r.twist_rate, r.notes)).length, rows.length)}
+      {rows.filter((r) => search.match(r.name, r.cartridge, r.caliber, r.manufacturer, r.model, r.twist_rate, r.notes)).map((r) => (
         <div key={r.id} className="card">
           <b>{r.name}</b><div className="muted">{[r.cartridge || r.caliber, r.twist_rate, r.barrel_length_inches && `${r.barrel_length_inches}"`].filter(Boolean).join(' · ')}</div>
           <div className="muted small">{loads.filter((l) => sameCartridge(l.cartridge, r.cartridge || r.caliber)).length} loads available for this cartridge</div>
