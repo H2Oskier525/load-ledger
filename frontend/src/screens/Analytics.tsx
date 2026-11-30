@@ -68,7 +68,7 @@ export default function Analytics() {
     return Object.values(by).map((rs) => {
       const st = velocityStats(rs.flatMap((r) => r.v));
       const gs = rs.map((r) => r.moaRaw).filter((m): m is number => m !== undefined);
-      const gIn = rs.map((r) => r.f.group_size_inches).filter((m): m is number => m !== undefined);
+      const gIn = rs.map((r) => r.f.group_size_inches).filter((m): m is number => m != null).map(Number);
       return { load: rs[0].load!, strings: rs.length, n: st.n, avg: st.avg, sd: st.sd, es: st.es, groupMoa: gs.length ? gs.reduce((a, b) => a + b, 0) / gs.length : undefined, groupIn: gIn.length ? gIn.reduce((a, b) => a + b, 0) / gIn.length : undefined, dist: rs[0].f.target_distance_yards };
     }).sort((a, b) => (rank === 'sd' ? (a.sd ?? 1e9) - (b.sd ?? 1e9) : (a.groupMoa ?? 1e9) - (b.groupMoa ?? 1e9)));
   }, [rows, rank]);
