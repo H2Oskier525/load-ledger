@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { useLiveQuery } from 'dexie-react-hooks';
 import { db, alive, save, type Component } from '../data/db';
 import { useSettings } from '../lib/settings';
-import { CARTRIDGES, searchCatalog, type CatalogItem, type CatalogType } from '../catalog/catalog';
+import { CARTRIDGES, brassCartridge, sameCartridge, searchCatalog, type CatalogItem, type CatalogType } from '../catalog/catalog';
 
 const LABEL: Record<CatalogType, string> = { bullet: 'Bullet', powder: 'Powder', primer: 'Primer', case: 'Brass / case' };
 
@@ -46,20 +46,28 @@ export function ComponentField({ type, value, lotValue, onChange, diameter, cart
   const mine = alive(useLiveQuery(() => db.components.where('type').equals(type).toArray(), [type]));
   const lots = alive(useLiveQuery(async () => (value ? await db.component_lots.where('component_id').equals(value).toArray() : []), [value]));
   const [open, setOpen] = useState(false);
+  const [allBrass, setAllBrass] = useState(false);
   const cur = mine.find((c) => c.id === value);
   const pick = async (i: CatalogItem) => { onChange(await addFromCatalog(i), undefined); setOpen(false); };
   const quick = async (text: string) => { onChange(await save('components', { type, product_name: text, is_quick_add: true, caliber_or_size: type === 'case' ? cartridge : undefined }), undefined); setOpen(false); };
-  const shown = type === 'bullet' && diameter ? mine.filter((c) => !c.bullet_diameter_inches || Math.abs(c.bullet_diameter_inches - diameter) < 0.0015) : mine;
+  // Brass: only brass for this cartridge (or brass whose cartridge is unknown). The selected one always stays visible.
+  const brassFits = (c: Component) => { const bc = brassCartridge(c); return !bc || sameCartridge(bc, cartridge); };
+  const brassFilter = type === 'case' && !!cartridge && !allBrass;
+  const hidden = type === 'case' && cartridge ? mine.filter((c) => !brassFits(c) && c.id !== value).length : 0;
+  const shown = type === 'bullet' && diameter ? mine.filter((c) => !c.bullet_diameter_inches || Math.abs(c.bullet_diameter_inches - diameter) < 0.0015)
+    : brassFilter ? mine.filter((c) => brassFits(c) || c.id === value) : mine;
   return (
     <div className="field">
       <span>{LABEL[type]}</span>
       <div className="row">
         <select value={value || ''} onChange={(e) => onChange(e.target.value || undefined, undefined)}>
           <option value="">—</option>
-          {shown.map((c) => <option key={c.id} value={c.id}>{componentLabel(c)}{c.is_quick_add ? ' (quick add)' : ''}</option>)}
+          {shown.map((c) => <option key={c.id} value={c.id}>{componentLabel(c)}{c.is_quick_add ? ' (quick add)' : ''}{type === 'case' && cartridge && !brassFits(c) && !componentLabel(c).toLowerCase().includes((brassCartridge(c) || '').replace(/^\./, '').toLowerCase()) ? ` (${brassCartridge(c)})` : ''}</option>)}
         </select>
         <button type="button" className="btn small" onClick={() => setOpen(!open)}>{open ? 'Close' : libOn ? 'Library' : '+ Add'}</button>
       </div>
+      {type === 'case' && cartridge && hidden > 0 && <label className="check"><input type="checkbox" checked={allBrass} onChange={(e) => setAllBrass(e.target.checked)} /> Show brass for other cartridges ({hidden} hidden, showing {cartridge})</label>}
+      {cur && type === 'case' && cartridge && !brassFits(cur) && <p className="muted small">This brass is for {brassCartridge(cur)}, not {cartridge}.</p>}
       {open && (libOn ? <LibrarySearch type={type} diameter={diameter} cartridge={cartridge} onPick={pick} onQuickAdd={quick} /> : <QuickOnly onAdd={quick} />)}
       {cur && showLot && (
         <div className="row">
