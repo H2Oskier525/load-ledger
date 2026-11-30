@@ -6,6 +6,7 @@ import { RecordForm, type Field } from '../lib/form';
 import { LibrarySearch, addFromCatalog, componentLabel } from '../ui/ComponentPicker';
 import { useSettings } from '../lib/settings';
 import type { CatalogType } from '../catalog/catalog';
+import { useListSearch } from '../ui/ListSearch';
 
 const TYPES: { t: CatalogType; label: string }[] = [{ t: 'bullet', label: 'Bullets' }, { t: 'powder', label: 'Powders' }, { t: 'primer', label: 'Primers' }, { t: 'case', label: 'Brass' }];
 const fieldsFor = (t: CatalogType): Field[] => [
@@ -25,6 +26,7 @@ export default function Components() {
   const [adding, setAdding] = useState(false);
   const [linking, setLinking] = useState<Component | null>(null);
   const [msg, setMsg] = useState('');
+  const search = useListSearch('Search my components or lots…');
 
   if (edit) return (
     <div><h2>{edit.id ? 'Edit' : 'New'} {tab}</h2>
@@ -37,7 +39,8 @@ export default function Components() {
       <button className="btn" onClick={() => setLinking(null)}>Cancel</button></div>
   );
 
-  const list = comps.filter((c) => c.type === tab);
+  const all = comps.filter((c) => c.type === tab);
+  const list = all.filter((c) => search.match(componentLabel(c), c.caliber_or_size, c.weight_grains, c.bullet_type, c.notes, ...lots.filter((l) => l.component_id === c.id).map((l) => l.lot_number)));
   return (
     <div className="stack">
       <BuildNav />
@@ -50,7 +53,9 @@ export default function Components() {
           <div className="chips"><button className="btn small" onClick={() => setEdit({ type: tab })}>Enter details manually</button><button className="btn small" onClick={() => { setAdding(false); setMsg(''); }}>Done</button></div>
         </div>
       ) : <button className="btn primary" onClick={() => setAdding(true)}>Add {TYPES.find((x) => x.t === tab)!.label.toLowerCase()}</button>}
-      {!list.length && !adding && <p className="muted">None yet. Add from the library or quick add by name.</p>}
+      {all.length > 0 && !adding && search.box}
+      {!all.length && !adding && <p className="muted">None yet. Add from the library or quick add by name.</p>}
+      {!adding && search.none(list.length, all.length)}
       {list.map((c) => (
         <div key={c.id} className="card">
           <div className="row"><div><b>{componentLabel(c)}</b><div className="muted">{[c.caliber_or_size, c.weight_grains && `${c.weight_grains} gr`, c.bullet_type].filter(Boolean).join(' · ')}</div></div>

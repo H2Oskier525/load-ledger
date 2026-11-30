@@ -38,25 +38,7 @@ export async function syncNow() {
         }
       });
     }
-    // 1b. upload target photos saved on the phone (private bucket, per-user folder).
-    // Each new photo gets its own file name (storage only allows adding/removing files, not overwriting),
-    // and a failed photo upload doesn't stop the rest of sync.
-    const uid = data.session!.user.id;
-    let photoError: string | undefined;
-    for (const ph of await db.photos.where('uploaded').equals(0).toArray()) {
-      try {
-        const fs = await db.firing_strings.get(ph.id);
-        const path = `${uid}/targets/${ph.id}-${Date.now()}.jpg`;
-        const up = await supabase.storage.from('range-files').upload(path, ph.blob, { contentType: ph.blob.type || 'image/jpeg' });
-        if (up.error) throw new Error(up.error.message);
-        await db.photos.update(ph.id, { uploaded: 1 });
-        const old = fs?.target_photo_path;
-        if (fs) await db.firing_strings.update(ph.id, { target_photo_path: path, updated_at: new Date().toISOString(), _dirty: 1 });
-        if (old && old !== path) await supabase.storage.from('range-files').remove([old]); // best effort
-      } catch (e) {
-        photoError = `Photo upload: ${(e as Error).message}`;
-      }
-    }
+    // Target photos stay on the phone only; just the measurements (holes, group size) sync.
     // 2. pull remote changes (from other devices)
     const since = (await db.meta.get('lastPull'))?.value || '1970-01-01T00:00:00Z';
     const r = await fetch(`${API_URL}/api/sync/pull?since=${encodeURIComponent(since)}`, { headers });
@@ -70,7 +52,6 @@ export async function syncNow() {
       }
       await db.meta.put({ key: 'lastPull', value: body.serverTime });
     });
-    if (photoError) throw new Error(photoError);
     emit({ status: 'idle', pending: await pendingCount(), lastSync: new Date().toISOString(), error: undefined });
   } catch (e) {
     emit({ status: navigator.onLine ? 'error' : 'offline', pending: await pendingCount(), error: (e as Error).message });

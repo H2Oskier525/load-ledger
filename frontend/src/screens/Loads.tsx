@@ -6,6 +6,7 @@ import { ComponentField, CartridgeInput, componentLabel } from '../ui/ComponentP
 import { canonicalCartridge, cartridgeDiameter } from '../catalog/catalog';
 import { useSettings, useDetail } from '../lib/settings';
 import { ViewSwitch } from '../ui/ViewSwitch';
+import { useListSearch } from '../ui/ListSearch';
 
 const NUMS: [keyof LoadRecipe, string, 'essential' | 'expanded' | 'full'][] = [
   ['powder_charge_grains', 'Powder charge (gr)', 'essential'], ['cartridge_overall_length_inches', 'COAL (in)', 'essential'], ['base_to_ogive_inches', 'Base to ogive / CBTO (in)', 'expanded'],
@@ -67,14 +68,19 @@ export default function Loads() {
   const rows = alive(useLiveQuery(() => db.load_recipes.toArray()));
   const comps = alive(useLiveQuery(() => db.components.toArray()));
   const [edit, setEdit] = useState<Partial<LoadRecipe> | null>(null);
+  const search = useListSearch('Search loads, cartridge, powder, bullet…');
   if (edit) return <LoadForm initial={edit} onDone={() => setEdit(null)} />;
-  const byCart = rows.reduce<Record<string, LoadRecipe[]>>((a, r) => { const k = canonicalCartridge(r.cartridge) || 'No cartridge set'; (a[k] ||= []).push(r); return a; }, {});
+  const c0 = (id?: string) => componentLabel(comps.find((x) => x.id === id));
+  const shown = rows.filter((r) => search.match(r.name, r.cartridge, c0(r.bullet_id), c0(r.powder_id), c0(r.primer_id), c0(r.case_id), r.powder_charge_grains, r.intended_use, r.notes));
+  const byCart = shown.reduce<Record<string, LoadRecipe[]>>((a, r) => { const k = canonicalCartridge(r.cartridge) || 'No cartridge set'; (a[k] ||= []).push(r); return a; }, {});
   const c = (id?: string) => componentLabel(comps.find((x) => x.id === id));
   return (
     <div className="stack">
       <BuildNav />
       <div className="row"><h2>Loads</h2><button className="btn primary" onClick={() => setEdit({})}>New load</button></div>
+      {rows.length > 0 && search.box}
       {!rows.length && <p className="muted">No loads yet.</p>}
+      {search.none(shown.length, rows.length)}
       {Object.entries(byCart).map(([cart, list]) => (
         <section key={cart}><h3>{cart}</h3>
           {list.map((r) => (
