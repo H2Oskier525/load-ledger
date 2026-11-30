@@ -9,7 +9,7 @@ const g2 = (x: number) => x.toFixed(x < 1 ? 2 : 1);
 const range = (a: number, b: number) => (a === b ? `${a} gr` : `${a}–${b} gr`);
 
 export function LadderCards({ ladders, comps, rifles, s }: { ladders: Ladder[]; comps: Component[]; rifles: Rifle[]; s: Settings }) {
-  if (!ladders.length) return <p className="muted">No charge ladders yet. A ladder is 4 or more charges of the same load (same rifle, bullet, powder, primer, brass and seating depth). Record each charge as its own load and string.</p>;
+  if (!ladders.length) return <p className="muted">No charge ladders yet. A ladder is 3 or more charges of the same load (same rifle, bullet, powder, primer, brass and seating depth). Record each charge as its own load and string. Velocity nodes are flagged once a ladder has 4 or more charges.</p>;
   return <>{ladders.map((l) => <LadderCard key={l.key + (ladders.length <= 2 ? ":open" : "")} l={l} comps={comps} rifle={rifles.find((r) => r.id === l.rifleId)} s={s} startOpen={ladders.length <= 2} />)}</>;
 }
 
@@ -86,7 +86,7 @@ function LadderCard({ l, comps, rifle, s, startOpen }: { l: Ladder; comps: Compo
       <ul className="insights">
         {l.nodes.length ? l.nodes.map((nd, i) => (
           <li key={i}><span className="pill ok">{i === 0 ? 'Flattest node' : `Node ${i + 1}`}</span> {range(nd.from, nd.to)} (center {nd.center} gr): velocity moved only {vel(nd.spread * k, s)} {velLabel(s)} across {nd.steps} charges, {g2(nd.perGrain / Math.max(l.slope, 1) * 100)}% of this ladder's usual rate.</li>
-        )) : l.flattest && <li><span className="pill">No clear node</span> Flattest stretch is {range(l.flattest.from, l.flattest.to)} ({vel(l.flattest.spread * k, s)} {velLabel(s)}), which isn't flat enough compared with the rest of the ladder.</li>}
+        )) : l.steps.length < 4 ? <li><span className="pill">Too few charges for nodes</span> Shoot at least 4 different charges to look for a velocity node. This ladder has {l.steps.length}.</li> : l.flattest && <li><span className="pill">No clear node</span> Flattest stretch is {range(l.flattest.from, l.flattest.to)} ({vel(l.flattest.spread * k, s)} {velLabel(s)}), which isn't flat enough compared with the rest of the ladder.</li>}
         {l.steepest && <li><span className="pill warn">Biggest jump</span> {range(l.steepest.from, l.steepest.to)}: {vel(l.steepest.spread * k, s)} {velLabel(s)} change. Charges here are the most sensitive to small powder variations.</li>}
         {l.bestSd && <li><span className="pill">Lowest SD</span> {l.bestSd.charge} gr: SD {velSd(l.bestSd.sd, s)} {velLabel(s)} over {l.bestSd.n} shots{l.bestSd.es !== undefined && `, ES ${vel(l.bestSd.es * k, s)}`}.</li>}
         {top && l.bestSd && top.from <= l.bestSd.charge && l.bestSd.charge <= top.to && <li><span className="pill ok">Agrees</span> The lowest-SD charge sits inside the flattest node.</li>}

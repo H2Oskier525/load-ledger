@@ -4,7 +4,7 @@ import { db, alive, save, remove, type ComponentLot } from '../data/db';
 import { componentLabel } from '../ui/ComponentPicker';
 import { useSettings } from '../lib/settings';
 import { BuildNav } from './Build';
-import { useListSearch } from '../ui/ListSearch';
+import { useListSearch, isSample, SOURCE, opts } from '../ui/ListSearch';
 
 export const lotAlert = (l: ComponentLot, type?: string) =>
   type === 'case' && l.retire_after && (l.times_fired ?? 0) >= l.retire_after ? 'Reached retirement firings'
@@ -35,9 +35,13 @@ export default function Brass() {
   const lots = alive(useLiveQuery(() => db.component_lots.toArray()));
   const [edit, setEdit] = useState<ComponentLot | null>(null);
   const [tab, setTab] = useState<'case' | 'inv'>('case');
-  const search = useListSearch('Search brass, components, lots…');
+  const search = useListSearch('Search brass, components, lots…', [
+    ...(tab === 'inv' ? [{ key: 'type', label: 'Type', options: [{ value: 'bullet', label: 'Bullets' }, { value: 'powder', label: 'Powders' }, { value: 'primer', label: 'Primers' }] }] : [{ key: 'cart', label: 'Cartridge', options: opts(comps.filter((c) => c.type === 'case').map((c) => c.caliber_or_size)) }]),
+    { key: 'alert', label: 'Status', options: [{ value: 'alert', label: 'Needs attention' }, { value: 'lots', label: 'Has lots / batches' }] },
+    SOURCE,
+  ]);
   if (edit) return <LotEditor lot={edit} isCase={comps.find((c) => c.id === edit.component_id)?.type === 'case'} onDone={() => setEdit(null)} />;
-  const hit = (c: (typeof comps)[number]) => search.match(componentLabel(c), c.type, c.caliber_or_size, ...lots.filter((l) => l.component_id === c.id).map((l) => l.lot_number));
+  const hit = (c: (typeof comps)[number]) => { const ls = lots.filter((l) => l.component_id === c.id); return search.match([componentLabel(c), c.type, c.caliber_or_size, ...ls.map((l) => l.lot_number)], { type: c.type, cart: c.caliber_or_size, alert: [...(ls.some((l) => lotAlert(l, c.type)) ? ['alert'] : []), ...(ls.length ? ['lots'] : [])], source: isSample(c.notes) ? 'sample' : 'mine' }); };
   const allCases = comps.filter((c) => c.type === 'case'), allOthers = comps.filter((c) => c.type !== 'case');
   const cases = allCases.filter(hit), others = allOthers.filter(hit);
   const newLot = async (component_id: string) => { const n = prompt('Lot / batch name', 'Batch 1'); if (n) setEdit(await db.component_lots.get(await save('component_lots', { component_id, lot_number: n, times_fired: 0 })) as ComponentLot); };

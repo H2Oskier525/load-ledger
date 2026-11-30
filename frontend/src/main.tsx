@@ -2,7 +2,9 @@ import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import './index.css';
 import App from './App';
+import './lib/keyboard';
 createRoot(document.getElementById('root')!).render(<StrictMode><App /></StrictMode>);
+
 
 // Pick up new versions quickly: check for updates on open and every 30 min, reload when a new version takes over.
 import { registerSW } from 'virtual:pwa-register';

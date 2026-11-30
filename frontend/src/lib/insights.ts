@@ -60,8 +60,10 @@ export function findLadders(rows: Row[]): Ladder[] {
   const out: Ladder[] = [];
   fam.forEach((rs, key) => {
     const steps = stepsOf(rs);
-    if (steps.length < 4) return;
-    const { slope, nodes, flattest, steepest } = findNodes(steps);
+    if (steps.length < 3) return;
+    const found = findNodes(steps);
+    const { slope, flattest, steepest } = found;
+    const nodes = steps.length >= 4 ? found.nodes : []; // 3 charges is enough to chart, not to call a node
     const withSd = steps.filter((s) => s.sd !== undefined && s.n >= 3);
     const withG = steps.filter((s) => s.groupMoa !== undefined);
     out.push({
