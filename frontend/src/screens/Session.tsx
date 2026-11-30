@@ -1,3 +1,4 @@
+import { ask } from '../ui/Dialog';
 import { useParams, Link, useNavigate } from 'react-router-dom';
 import { useLiveQuery } from 'dexie-react-hooks';
 import { db, alive, save, remove, type RangeSession } from '../data/db';
@@ -43,7 +44,7 @@ export default function Session() {
           </Link>
         );
       })}
-      <button className="btn danger" onClick={async () => { if (confirm('Delete this session?')) { await remove('range_sessions', s.id); nav('/'); } }}>Delete session</button>
+      <button className="btn danger" onClick={async () => { if (await ask('Delete this session?')) { await remove('range_sessions', s.id); nav('/'); } }}>Delete session</button>
     </div>
   );
 }

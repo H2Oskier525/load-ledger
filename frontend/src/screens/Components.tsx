@@ -1,3 +1,5 @@
+import { sortBy } from '../lib/sort';
+import { ask, askText } from '../ui/Dialog';
 import { BuildNav } from './Build';
 import { useState } from 'react';
 import { useLiveQuery } from 'dexie-react-hooks';
@@ -43,7 +45,7 @@ export default function Components() {
       <button className="btn" onClick={() => setLinking(null)}>Cancel</button></div>
   );
 
-  const all = comps.filter((c) => c.type === tab);
+  const all = sortBy(comps.filter((c) => c.type === tab), componentLabel);
   const list = all.filter((c) => search.match([componentLabel(c), c.caliber_or_size, c.weight_grains, c.bullet_type, c.notes, ...lots.filter((l) => l.component_id === c.id).map((l) => l.lot_number)], { mfr: c.manufacturer, link: c.is_quick_add ? 'quick' : 'linked', source: isSample(c.notes) ? 'sample' : 'mine' }));
   return (
     <div className="stack">
@@ -66,12 +68,12 @@ export default function Components() {
             {c.is_quick_add && <span className="pill warn">Not linked</span>}</div>
           <div className="chips">
             {lots.filter((l) => l.component_id === c.id).map((l) => <span key={l.id} className="pill">Lot {l.lot_number}</span>)}
-            <button className="pill add" onClick={async () => { const n = prompt('Lot number'); if (n) await save('component_lots', { component_id: c.id, lot_number: n }); }}>+ lot</button>
+            <button className="pill add" onClick={async () => { const n = await askText('Lot number'); if (n) await save('component_lots', { component_id: c.id, lot_number: n }); }}>+ lot</button>
           </div>
           <div className="chips">
             <button className="btn small" onClick={() => setEdit(c)}>Edit</button>
             {c.is_quick_add && <button className="btn small" onClick={() => setLinking(c)}>Link to library</button>}
-            <button className="btn small" onClick={() => (!s.confirmDeletes || confirm('Delete this component?')) && remove('components', c.id)}>Delete</button>
+            <button className="btn small" onClick={async () => (!s.confirmDeletes || await ask('Delete this component?')) && remove('components', c.id)}>Delete</button>
           </div>
         </div>
       ))}

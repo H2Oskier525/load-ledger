@@ -1,3 +1,5 @@
+import { sortBy } from '../lib/sort';
+import { ask } from '../ui/Dialog';
 import { BuildNav } from './Build';
 import { useState } from 'react';
 import { useLiveQuery } from 'dexie-react-hooks';
@@ -11,7 +13,7 @@ const F: [keyof Rifle, string, string?][] = [['manufacturer', 'Manufacturer'], [
 
 export default function Rifles() {
   const { s } = useSettings();
-  const rows = alive(useLiveQuery(() => db.rifles.toArray()));
+  const rows = sortBy(alive(useLiveQuery(() => db.rifles.toArray())), (r) => r.name);
   const loads = alive(useLiveQuery(() => db.load_recipes.toArray()));
   const [edit, setEdit] = useState<Partial<Rifle> | null>(null);
   const search = useListSearch('Search rifles or cartridge…', [{ key: 'cart', label: 'Cartridge', options: opts(rows.map((r) => canonicalCartridge(r.cartridge || r.caliber))) }, SOURCE]);
@@ -36,7 +38,7 @@ export default function Rifles() {
         <div key={r.id} className="card">
           <b>{r.name}</b><div className="muted">{[r.cartridge || r.caliber, r.twist_rate, r.barrel_length_inches && `${r.barrel_length_inches}"`].filter(Boolean).join(' · ')}</div>
           <div className="muted small">{loads.filter((l) => sameCartridge(l.cartridge, r.cartridge || r.caliber)).length} loads available for this cartridge</div>
-          <div className="chips"><button className="btn small primary" onClick={() => setEdit(r)}>Edit</button><button className="btn small" onClick={() => (!s.confirmDeletes || confirm('Delete this rifle?')) && remove('rifles', r.id)}>Delete</button></div>
+          <div className="chips"><button className="btn small primary" onClick={() => setEdit(r)}>Edit</button><button className="btn small" onClick={async () => (!s.confirmDeletes || await ask('Delete this rifle?')) && remove('rifles', r.id)}>Delete</button></div>
         </div>
       ))}
     </div>

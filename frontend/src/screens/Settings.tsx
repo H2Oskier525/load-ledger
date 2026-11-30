@@ -1,3 +1,4 @@
+import { ask } from '../ui/Dialog';
 import { useEffect, useState } from 'react';
 import { FieldManager } from '../ui/FieldManager';
 import { SampleDataButton } from '../ui/SampleData';
@@ -120,7 +121,7 @@ export default function Settings() {
           <button className="btn small" disabled={pw.length < 8}>Change</button>
         </form>
         {msg && <p className="muted small">{msg}</p>}
-        <button className="btn danger" onClick={() => confirm('Sign out? Unsynced records stay on this phone.') && supabase.auth.signOut()}>Sign out</button>
+        <button className="btn danger" onClick={async () => (await ask('Sign out? Unsynced records stay on this phone.', 'Sign out')) && supabase.auth.signOut()}>Sign out</button>
       </section>
 
       <section className="card"><h3>About</h3>

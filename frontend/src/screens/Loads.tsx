@@ -1,3 +1,5 @@
+import { sortBy } from '../lib/sort';
+import { ask } from '../ui/Dialog';
 import { BuildNav } from './Build';
 import { useEffect, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
@@ -106,7 +108,7 @@ function LoadForm({ initial, onDone }: { initial: Partial<LoadRecipe>; onDone: (
 
 export default function Loads() {
   const { s } = useSettings();
-  const rows = alive(useLiveQuery(() => db.load_recipes.toArray()));
+  const rows = sortBy(alive(useLiveQuery(() => db.load_recipes.toArray())), (r) => r.name);
   const comps = alive(useLiveQuery(() => db.components.toArray()));
   const [edit, setEdit] = useState<Partial<LoadRecipe> | null>(null);
   const [params, setParams] = useSearchParams();
@@ -130,7 +132,7 @@ export default function Loads() {
       {rows.length > 0 && search.box}
       {!rows.length && <p className="muted">No loads yet.</p>}
       {search.none(shown.length, rows.length)}
-      {Object.entries(byCart).map(([cart, list]) => (
+      {Object.entries(byCart).sort(([a], [b]) => (a === 'No cartridge set' ? 1 : b === 'No cartridge set' ? -1 : a.localeCompare(b, undefined, { numeric: true, sensitivity: 'base' }))).map(([cart, list]) => (
         <section key={cart}><h3>{cart}</h3>
           {list.map((r) => (
             <div key={r.id} className="card">
@@ -140,7 +142,7 @@ export default function Loads() {
               <div className="chips">
                 <button className="btn small primary" onClick={() => setEdit(r)}>Edit</button>
                 <button className="btn small" onClick={() => { const { id: _i, created_at: _c, updated_at: _u, _dirty, ...rest } = r; setEdit({ ...rest, name: `${r.name} (copy)` }); }}>Duplicate</button>
-                <button className="btn small" onClick={() => (!s.confirmDeletes || confirm('Delete this load?')) && remove('load_recipes', r.id)}>Delete</button>
+                <button className="btn small" onClick={async () => (!s.confirmDeletes || await ask('Delete this load?')) && remove('load_recipes', r.id)}>Delete</button>
               </div>
             </div>
           ))}

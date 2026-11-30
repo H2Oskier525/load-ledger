@@ -1,3 +1,4 @@
+import { ask } from '../ui/Dialog';
 import { useEffect, useRef, useState } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import { useLiveQuery } from 'dexie-react-hooks';
@@ -122,7 +123,7 @@ export default function TargetMarker() {
         <div className="chips">
           <button className="btn small" disabled={sel?.kind !== 'hole'} onClick={removeSelected}>Remove selected</button>
           <button className="btn small" disabled={!t.holes.length} onClick={() => { setT({ ...t, holes: t.holes.slice(0, -1) }); setSel(null); }}>Undo last</button>
-          <button className="btn small" disabled={!t.holes.length} onClick={() => confirm('Clear all holes?') && setT({ ...t, holes: [] })}>Clear</button>
+          <button className="btn small" disabled={!t.holes.length} onClick={async () => (await ask('Clear all holes?')) && setT({ ...t, holes: [] })}>Clear</button>
         </div>
       )}
       <div className="stats big">

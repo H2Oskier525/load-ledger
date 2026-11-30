@@ -1,3 +1,4 @@
+import { ask, askText } from '../ui/Dialog';
 import { useRef, useState } from 'react';
 import { useParams, Link } from 'react-router-dom';
 import { useLiveQuery } from 'dexie-react-hooks';
@@ -41,7 +42,7 @@ export default function StringDetail() {
   const importCsv = async (file: File) => {
     try {
       const r = parseChronoCsv(await file.text(), device || undefined);
-      if (shots.length && !confirm(`Add ${r.shots.length} shots to the ${shots.length} already here?`)) return;
+      if (shots.length && !(await ask(`Add ${r.shots.length} shots to the ${shots.length} already here?`, 'Add shots'))) return;
       let n = nextNo;
       for (const s of r.shots) await save('shots', { firing_string_id: f.id, shot_number: n++, muzzle_velocity_fps: s.muzzle_velocity_fps, is_excluded: false, source: `${r.device}_csv` as any });
       setMsg(`Imported ${r.shots.length} shots from ${DEVICE_LABELS[r.device]}${r.series ? ` series ${r.series}` : ''}${r.units === 'mps' ? ' (converted from m/s)' : ''}.`);
@@ -64,8 +65,8 @@ export default function StringDetail() {
         {shots.map((s) => (
           <div key={s.id} className={`shot ${s.is_excluded ? 'excluded' : ''}`}>
             <span>#{s.shot_number}</span><b>{vel(s.muzzle_velocity_fps, st8, st8.velocityUnit === 'mps' ? 1 : 0)}</b>
-            <button className="btn small" onClick={() => { if (s.is_excluded) return save('shots', { ...s, is_excluded: false, exclusion_reason: undefined }); const r = show('exclusion_reason') ? prompt('Reason (chrono error, called flyer, fouler…)', 'Called flyer') : undefined; if (r === null) return; save('shots', { ...s, is_excluded: true, exclusion_reason: r || undefined }); }}>{s.is_excluded ? 'Include' : 'Exclude'}</button>
-            {show('shot_notes') && <button className="btn small" onClick={() => { const n = prompt('Shot note (primer look, extraction, ejector mark…)', s.notes || ''); if (n !== null) save('shots', { ...s, notes: n || undefined }); }}>{s.notes ? 'Note ✓' : 'Note'}</button>}
+            <button className="btn small" onClick={async () => { if (s.is_excluded) return save('shots', { ...s, is_excluded: false, exclusion_reason: undefined }); const r = show('exclusion_reason') ? await askText('Reason (chrono error, called flyer, fouler…)', 'Called flyer') : undefined; if (r === null) return; save('shots', { ...s, is_excluded: true, exclusion_reason: r || undefined }); }}>{s.is_excluded ? 'Include' : 'Exclude'}</button>
+            {show('shot_notes') && <button className="btn small" onClick={async () => { const n = await askText('Shot note (primer look, extraction, ejector mark…)', s.notes || ''); if (n !== null) save('shots', { ...s, notes: n || undefined }); }}>{s.notes ? 'Note ✓' : 'Note'}</button>}
             {(show('shot_notes') || show('exclusion_reason')) && (s.exclusion_reason || s.notes) && <small className="muted shotnote">{[s.exclusion_reason, s.notes].filter(Boolean).join(' · ')}</small>}
             <button className="btn small" onClick={() => remove('shots', s.id)}>✕</button>
           </div>
