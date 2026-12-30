@@ -3,6 +3,7 @@ import { useEffect, useState } from 'react';
 import { FieldManager } from '../ui/FieldManager';
 import { SampleDataButton } from '../ui/SampleData';
 import { Link } from 'react-router-dom';
+import { Fold } from '../ui/Fold';
 import { useLiveQuery } from 'dexie-react-hooks';
 import { useSettings, type Settings as S } from '../lib/settings';
 import { supabase } from '../lib/supabase';
@@ -57,13 +58,13 @@ export default function Settings() {
       <h2>Settings</h2>
       {isAdmin && <Link className="btn primary" to="/admin">Approve access requests</Link>}
 
-      <section className="card"><h3>Display</h3>
+      <Fold title="Display">
         <Opt k="theme" label="Theme" options={[['dark', 'Dark'], ['light', 'Light'], ['sun', 'Bright sun'], ['system', 'Auto']]} />
         <Opt k="textSize" label="Text size" options={[['normal', 'Normal'], ['large', 'Large']]} />
         <Opt k="density" label="Layout" options={[['comfortable', 'Comfortable'], ['compact', 'Compact']]} />
-      </section>
+      </Fold>
 
-      <section className="card"><h3>Views</h3>
+      <Fold title="Views">
         <p className="muted small">Essential shows only what you need. Expanded adds lots, conditions, chronograph import and trends. Full shows every field, extra filters and exports. Each screen also has its own switch at the top.</p>
         <div className="field"><span>All screens</span><div className="seg small">{([['essential', 'Essential'], ['expanded', 'Expanded'], ['full', 'Full']] as const).map(([v, l]) => (
           <button type="button" key={v} className={s.detailLevel === v && s.detailBuild === 'default' && s.detailShoot === 'default' && s.detailAnalyze === 'default' ? 'on' : ''} onClick={() => set({ detailLevel: v, detailBuild: 'default', detailShoot: 'default', detailAnalyze: 'default' })}>{l}</button>))}</div>
@@ -77,43 +78,43 @@ export default function Settings() {
         <p className="muted small">Switch any field or section on or off. Applies on top of the view level.</p>
         <FieldManager />
         <button className="btn small" onClick={() => set({ hiddenFields: [], detailLevel: 'essential', detailBuild: 'default', detailShoot: 'default', detailAnalyze: 'default', libraryMode: 'on' })}>Reset views</button>
-      </section>
+      </Fold>
 
-      <section className="card"><h3>Units</h3>
+      <Fold title="Units">
         <Opt k="velocityUnit" label="Velocity" options={[['fps', 'fps'], ['mps', 'm/s']]} />
         <Opt k="groupUnit" label="Group size" options={[['moa', 'MOA'], ['mil', 'MIL'], ['in', 'Inches']]} />
-      </section>
+      </Fold>
 
-      <section className="card"><h3>Range defaults</h3>
+      <Fold title="Range defaults">
         <label className="setting"><span>Default target distance (yd)</span><input type="number" inputMode="numeric" value={s.defaultDistanceYards} onChange={(e) => set({ defaultDistanceYards: Number(e.target.value) || 100 })} /></label>
         <label className="setting"><span>Planned shots per string</span><input type="number" inputMode="numeric" value={s.defaultShotsPerString} onChange={(e) => set({ defaultShotsPerString: Number(e.target.value) || 0 })} /></label>
         <Toggle k="keepScreenAwake" label="Keep screen on at the range" hint="While a session or string is open" />
         <Toggle k="confirmDeletes" label="Ask before deleting" />
-      </section>
+      </Fold>
 
-      <section className="card"><h3>Sample data</h3>
+      <Fold title="Sample data">
         <p className="muted small">Real results published by other shooters (ladders, 30-shot samples, primer tests). Use it to see how Analyze finds nodes, lowest SD, tightest groups and component effects.</p>
         <SampleDataButton showSources />
-      </section>
+      </Fold>
 
-      <section className="card"><h3>My data</h3>
+      <Fold title="My data">
         <div className="grid2"><Link className="btn" to="/rifles">Rifles ({counts?.rifles ?? 0})</Link><Link className="btn" to="/components">Components</Link><Link className="btn" to="/loads">Loads ({counts?.loads ?? 0})</Link><Link className="btn" to="/brass">Brass & stock</Link></div>
         <p className="muted small">On this phone: {counts?.sessions ?? 0} sessions · {counts?.strings ?? 0} strings · {counts?.shots ?? 0} shots · {counts?.photos ?? 0} target photos</p>
         <div className="chips"><button className="btn small" onClick={exportStrings}>Export strings (CSV)</button><button className="btn small" onClick={backup}>Full backup (JSON)</button></div>
-      </section>
+      </Fold>
 
-      <section className="card"><h3>Sync</h3>
+      <Fold title="Sync">
         <p className="muted">Status: <b>{sync.status === 'idle' ? (sync.pending ? `${sync.pending} waiting` : 'Up to date') : sync.status}</b>{sync.lastSync && ` · last synced ${new Date(sync.lastSync).toLocaleTimeString()}`}</p>
         {sync.error && <p className="notice small">{sync.error}</p>}
         <p className="muted small">Everything saves on this phone first and uploads when you have signal.</p>
         <button className="btn small" onClick={() => syncNow()}>Sync now</button>
-      </section>
+      </Fold>
 
-      <section className="card"><h3>Chronographs</h3>
+      <Fold title="Chronographs">
         <p className="muted small">Import a CSV export from {Object.values(DEVICE_LABELS).join(', ')} on any string. Live Bluetooth connections will come with the App Store / Google Play versions once each manufacturer's protocol is available.</p>
-      </section>
+      </Fold>
 
-      <section className="card"><h3>Account</h3>
+      <Fold title="Account">
         <p className="muted">Signed in as <b>{email}</b></p>
         {isAdmin && <Link className="btn small" to="/admin">Access requests</Link>}
         <form className="row" onSubmit={async (e) => { e.preventDefault(); const { error } = await supabase.auth.updateUser({ password: pw }); setMsg(error ? error.message : 'Password updated.'); setPw(''); }}>
@@ -122,12 +123,12 @@ export default function Settings() {
         </form>
         {msg && <p className="muted small">{msg}</p>}
         <button className="btn danger" onClick={async () => (await ask('Sign out? Unsynced records stay on this phone.', 'Sign out')) && supabase.auth.signOut()}>Sign out</button>
-      </section>
+      </Fold>
 
-      <section className="card"><h3>About</h3>
+      <Fold title="About">
         <p className="muted small">Load Ledger v0.3 · web preview</p>
         <p className="muted small">Load Ledger is a personal recordkeeping and data-analysis tool. It does not provide load data, pressure predictions, safety limits, substitutions, or ammunition recommendations. Always follow published component-manufacturer load data and safe reloading practices.</p>
-      </section>
+      </Fold>
     </div>
   );
 }

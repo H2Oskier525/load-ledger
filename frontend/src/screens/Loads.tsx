@@ -11,6 +11,7 @@ import { canonicalCartridge, cartridgeDiameter } from '../catalog/catalog';
 import { useSettings, useDetail } from '../lib/settings';
 import { ViewSwitch } from '../ui/ViewSwitch';
 import { useListSearch, isSample, SOURCE, opts } from '../ui/ListSearch';
+import { RowMenu } from '../ui/RowMenu';
 
 const NUMS: [keyof LoadRecipe, string, 'essential' | 'expanded' | 'full'][] = [
   ['powder_charge_grains', 'Powder charge (gr)', 'essential'], ['cartridge_overall_length_inches', 'COAL (in)', 'essential'], ['base_to_ogive_inches', 'Base to ogive / CBTO (in)', 'expanded'],
@@ -111,10 +112,20 @@ export default function Loads() {
   const rows = sortBy(alive(useLiveQuery(() => db.load_recipes.toArray())), (r) => r.name);
   const comps = alive(useLiveQuery(() => db.components.toArray()));
   const [edit, setEdit] = useState<Partial<LoadRecipe> | null>(null);
+  const [selectMode, setSelectMode] = useState(false);
+  const [sel, setSel] = useState<Set<string>>(new Set());
   const [params, setParams] = useSearchParams();
   useEffect(() => { const f = params.get('factory'); if (f !== null) { const [ammo_brand, ammo_product] = f.split('|'); setEdit({ is_factory: true, ammo_brand: ammo_brand || undefined, ammo_product: ammo_product || undefined }); setParams({}, { replace: true }); } }, [params]);
   const c0 = (id?: string) => componentLabel(comps.find((x) => x.id === id));
-  const search = useListSearch('Search loads, cartridge, powder, bullet…', [
+  const toggle = (id: string) => setSel((prev) => { const n = new Set(prev); if (n.has(id)) n.delete(id); else n.add(id); return n; });
+  const cancelSelect = () => { setSelectMode(false); setSel(new Set()); };
+  const bulkDelete = async () => {
+    if (!sel.size) return;
+    if (s.confirmDeletes && !(await ask(`Delete ${sel.size} load${sel.size === 1 ? '' : 's'}?`))) return;
+    for (const id of sel) await remove('load_recipes', id);
+    cancelSelect();
+  };
+  const search = useListSearch('Search loads…', [
     { key: 'kind', label: 'Type', options: [{ value: 'hand', label: 'Handloads' }, { value: 'factory', label: 'Factory ammo' }].filter((o) => rows.some((r) => (r.is_factory ? 'factory' : 'hand') === o.value)) },
     { key: 'cart', label: 'Cartridge', options: opts(rows.map((r) => canonicalCartridge(r.cartridge))) },
     { key: 'powder', label: 'Powder', options: opts(rows.map((r) => c0(r.powder_id))) },
@@ -128,22 +139,30 @@ export default function Loads() {
   return (
     <div className="stack">
       <BuildNav />
-      <div className="row"><h2>Loads</h2><span className="chips"><button className="btn" onClick={() => setEdit({ is_factory: true })}>Factory ammo</button><button className="btn primary" onClick={() => setEdit({})}>New load</button></span></div>
+      <div className="row"><h2>Loads</h2><span className="chips"><button className="btn small" onClick={() => setEdit({ is_factory: true })}>Factory ammo</button><button className="btn primary" onClick={() => setEdit({})}>New load</button></span></div>
       {rows.length > 0 && search.box}
+      {selectMode && <div className="card cardrow selectbar"><b>{sel.size} selected</b><span className="chips"><button className="btn small danger" disabled={!sel.size} onClick={bulkDelete}>Delete</button><button className="btn small" onClick={cancelSelect}>Cancel</button></span></div>}
       {!rows.length && <p className="muted">No loads yet.</p>}
       {search.none(shown.length, rows.length)}
       {Object.entries(byCart).sort(([a], [b]) => (a === 'No cartridge set' ? 1 : b === 'No cartridge set' ? -1 : a.localeCompare(b, undefined, { sensitivity: 'base' }))).map(([cart, list]) => (
         <section key={cart}><h3>{cart}</h3>
           {list.map((r) => (
-            <div key={r.id} className="card">
-              <div className="row"><b>{r.name}</b>{r.is_factory && <span className="pill">Factory</span>}</div>
-              {r.is_factory ? <div className="muted">{[c(r.bullet_id), c(r.case_id), r.box_velocity_fps && `box ${r.box_velocity_fps} fps${r.box_barrel_inches ? ` (${r.box_barrel_inches}" barrel)` : ''}`, r.ammo_lot && `lot ${r.ammo_lot}`].filter(Boolean).join(' · ') || 'Factory ammo'}</div> :
-              <div className="muted">{[c(r.bullet_id), c(r.powder_id), r.powder_charge_grains && `${r.powder_charge_grains} gr`, r.cartridge_overall_length_inches && `COAL ${r.cartridge_overall_length_inches}`].filter(Boolean).join(' · ')}</div>}
-              <div className="chips">
-                <button className="btn small primary" onClick={() => setEdit(r)}>Edit</button>
-                <button className="btn small" onClick={() => { const { id: _i, created_at: _c, updated_at: _u, _dirty, ...rest } = r; setEdit({ ...rest, name: `${r.name} (copy)` }); }}>Duplicate</button>
-                <button className="btn small" onClick={async () => (!s.confirmDeletes || await ask('Delete this load?')) && remove('load_recipes', r.id)}>Delete</button>
+            <div key={r.id} className={`card cardrow${selectMode ? ' pick' : ''}`}
+              role={selectMode ? 'checkbox' : undefined} aria-checked={selectMode ? sel.has(r.id) : undefined} tabIndex={selectMode ? 0 : undefined}
+              onClick={selectMode ? () => toggle(r.id) : undefined}
+              onKeyDown={selectMode ? (e) => { if (e.key === ' ' || e.key === 'Enter') { e.preventDefault(); toggle(r.id); } } : undefined}>
+              {selectMode && <span className={`pickbox${sel.has(r.id) ? ' on' : ''}`} aria-hidden="true">{sel.has(r.id) ? '✓' : ''}</span>}
+              <div className="grow">
+                <div className="row"><b>{r.name}</b>{r.is_factory && <span className="pill">Factory</span>}</div>
+                {r.is_factory ? <div className="muted small">{[c(r.bullet_id), c(r.case_id), r.box_velocity_fps && `box ${r.box_velocity_fps} fps${r.box_barrel_inches ? ` (${r.box_barrel_inches}" barrel)` : ''}`, r.ammo_lot && `lot ${r.ammo_lot}`].filter(Boolean).join(' · ') || 'Factory ammo'}</div> :
+                <div className="muted small">{[c(r.bullet_id), c(r.powder_id), r.powder_charge_grains && `${r.powder_charge_grains} gr`, r.cartridge_overall_length_inches && `COAL ${r.cartridge_overall_length_inches}`].filter(Boolean).join(' · ')}</div>}
               </div>
+              {!selectMode && <RowMenu label={`Actions for ${r.name}`} items={[
+                { label: 'Edit', onSelect: () => setEdit(r) },
+                { label: 'Duplicate', onSelect: () => { const { id: _i, created_at: _c, updated_at: _u, _dirty, ...rest } = r; setEdit({ ...rest, name: `${r.name} (copy)` }); } },
+                { label: 'Select multiple', onSelect: () => { setSelectMode(true); setSel(new Set([r.id])); } },
+                { label: 'Delete', danger: true, onSelect: async () => { if (!s.confirmDeletes || await ask('Delete this load?')) await remove('load_recipes', r.id); } },
+              ]} />}
             </div>
           ))}
         </section>

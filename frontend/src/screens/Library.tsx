@@ -45,7 +45,7 @@ function NoteForm({ initial, onDone }: { initial: Partial<LibraryNote>; onDone: 
 export default function Library() {
   const { s } = useSettings();
   const libOn = s.libraryMode !== 'hidden';
-  const [tab, setTab] = useState<Tab>('notes');
+  const [tab, setTab] = useState<Tab>('components');
   const [q, setQ] = useState(''); const [cart, setCart] = useState<string>();
   const [ctype, setCtype] = useState<CatalogType | 'ammo'>('bullet');
   const [maker, setMaker] = useState('');
@@ -65,7 +65,7 @@ export default function Library() {
   return (
     <div className="stack">
       <h2>Library</h2>
-      <div className="seg small">{(['notes', 'components', 'cartridges', 'data'] as Tab[]).map((t) => <button key={t} className={tab === t ? 'on' : ''} onClick={() => setTab(t)}>{{ notes: 'Notes & reports', components: 'Components', cartridges: 'Cartridges', data: 'Load data' }[t]}</button>)}</div>
+      <div className="seg small">{(['components', 'cartridges', 'data', 'notes'] as Tab[]).map((t) => <button key={t} className={tab === t ? 'on' : ''} onClick={() => setTab(t)}>{{ notes: 'Notes', components: 'Components', cartridges: 'Cartridges', data: 'Load data' }[t]}</button>)}</div>
       {!libOn && tab !== 'notes' && <p className="notice small">Reference library is hidden in Settings. Only your own notes are shown.</p>}
 
       {tab === 'notes' && <>
