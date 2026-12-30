@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { ResponsiveContainer, ComposedChart, Line, Bar, XAxis, YAxis, Tooltip, CartesianGrid, ReferenceArea, ReferenceDot } from 'recharts';
 import type { Component, Rifle } from '../data/db';
 import { type Ladder, type Step, type CompInsight, compName, buildLadder, seatKey } from '../lib/insights';
-import { vel, velSd, velLabel } from '../lib/stats';
+import { vel, velSd, velLabel, num } from '../lib/stats';
 import type { Settings } from '../lib/settings';
 
 const g2 = (x: number) => x.toFixed(x < 1 ? 2 : 1);
@@ -54,7 +54,7 @@ function LadderView({ l: lf, all, comps, rifle, s, startOpen, filters }: { l?: L
   // Accuracy in the user's group unit.
   const gU = s.groupUnit === 'mil' ? 'mil' : s.groupUnit === 'in' ? 'in' : 'MOA';
   const gv = (x: Step) => (s.groupUnit === 'in' ? x.groupIn : x.groupMoa === undefined ? undefined : s.groupUnit === 'mil' ? x.groupMoa * 0.2909 : x.groupMoa);
-  const gTxt = (x?: number) => (x === undefined ? '—' : gU === 'in' ? `${x.toFixed(3)}"` : `${x.toFixed(2)} ${gU}`);
+  const gTxt = (x?: number) => { const n = num(x); return n === undefined ? '—' : gU === 'in' ? `${n.toFixed(3)}"` : `${n.toFixed(2)} ${gU}`; };
   const withG = l.steps.filter((x) => gv(x) !== undefined);
   const hasG = withG.length > 0;
   const data = l.steps.map((x) => ({ charge: x.charge, v: x.avg * k, sd: x.sd, g: gv(x) }));

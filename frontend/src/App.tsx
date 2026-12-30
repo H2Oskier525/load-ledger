@@ -51,19 +51,19 @@ export default function App() {
       <header className="top"><NavLink to="/" className="brand">Load Ledger</NavLink><span><SyncBadge /><NavLink to="/settings" className="gear" aria-label="Settings">⚙</NavLink></span></header>
       <main>
         <Routes>
-          <Route path="/" element={<Home />} />
-          <Route path="/rifles" element={<Rifles />} />
-          <Route path="/components" element={<Components />} />
-          <Route path="/loads" element={<Loads />} />
-          <Route path="/sessions/:id" element={<SessionScreen />} />
-          <Route path="/strings/:id" element={<StringDetail />} />
+          <Route path="/" element={<ErrorBoundary label="Home"><Home /></ErrorBoundary>} />
+          <Route path="/rifles" element={<ErrorBoundary label="Rifles"><Rifles /></ErrorBoundary>} />
+          <Route path="/components" element={<ErrorBoundary label="Components"><Components /></ErrorBoundary>} />
+          <Route path="/loads" element={<ErrorBoundary label="Loads"><Loads /></ErrorBoundary>} />
+          <Route path="/sessions/:id" element={<ErrorBoundary label="Session"><SessionScreen /></ErrorBoundary>} />
+          <Route path="/strings/:id" element={<ErrorBoundary label="String"><StringDetail /></ErrorBoundary>} />
           <Route path="/analytics" element={<ErrorBoundary label="Analyze"><Analytics /></ErrorBoundary>} />
-          <Route path="/admin" element={<Admin />} />
-          <Route path="/strings/:id/target" element={<TargetMarker />} />
-          <Route path="/settings" element={<SettingsScreen />} />
-          <Route path="/library" element={<Library />} />
-          <Route path="/shoot" element={<Shoot />} />
-          <Route path="/brass" element={<Brass />} />
+          <Route path="/admin" element={<ErrorBoundary label="Admin"><Admin /></ErrorBoundary>} />
+          <Route path="/strings/:id/target" element={<ErrorBoundary label="Target measure"><TargetMarker /></ErrorBoundary>} />
+          <Route path="/settings" element={<ErrorBoundary label="Settings"><SettingsScreen /></ErrorBoundary>} />
+          <Route path="/library" element={<ErrorBoundary label="Library"><Library /></ErrorBoundary>} />
+          <Route path="/shoot" element={<ErrorBoundary label="Shoot"><Shoot /></ErrorBoundary>} />
+          <Route path="/brass" element={<ErrorBoundary label="Brass"><Brass /></ErrorBoundary>} />
         </Routes>
       </main>
       <nav className="tabs">
