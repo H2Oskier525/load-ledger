@@ -1,12 +1,13 @@
 // Factory (boxed) rifle ammunition product lines collected from each maker's catalog:
 // Sources: federalpremium.com/rifle, hornady.com/ammunition/rifle,
 // remington.com/rifle, winchester.com/Products/Ammunition/Rifle,
-// barnesbullets.com/ammunition and the Barnes master ballistics chart.
+// barnesbullets.com/ammunition, the Barnes master ballistics chart,
+// bergerbullets.com/product-category/rifle-ammunition and product pages.
 import SKUS from './factory-skus.json';
 
 export interface FactorySku { brand: string; line: string; cartridge: string; bullet: string; weight_gr: number; velocity_fps: number; item: string }
-// Factory rifle ammunition from Barnes, Federal, Hornady, Remington and Winchester, collected from
-// each maker's product listings in December 2026. velocity_fps is the maker's published test-barrel
+// Factory rifle ammunition from Barnes, Berger, Federal, Hornady, Remington and Winchester, collected
+// from each maker's product listings in December 2026. velocity_fps is the maker's published test-barrel
 // figure, not a reading from your rifle.
 export const FACTORY_SKUS = SKUS as FactorySku[];
 export const FACTORY_MAKERS = [...new Set(FACTORY_SKUS.map((s) => s.brand))].sort();
@@ -19,7 +20,7 @@ export const FACTORY_LINES: Record<string, string[]> = {
   Winchester: ['Deer Season XP', 'Expedition Big Game', 'Expedition Big Game Long Range', 'Copper Impact', 'Ballistic Silvertip', 'Power-Point', 'Power Max Bonded', 'Super-X', 'Supreme Long Range', 'Match', 'Super Match', 'Super Suppressed', 'Varmint X', 'USA', 'USA Ready'],
   Remington: ['Core-Lokt', 'Core-Lokt Tipped', 'Premier Match', 'UMC'],
   Nosler: ['Trophy Grade', 'Trophy Grade Long Range', 'Match Grade', 'Ballistic Tip Hunting', 'Expansion Tip', 'Varmageddon', 'NoslerCustom'],
-  Berger: ['Elite Hunter', 'Long Range Hybrid Target', 'Hybrid Target'],
+  Berger: ['Elite Hunter', 'Classic Hunter', 'Long Range Hybrid Target', 'Hybrid Target', 'Hybrid OTM Tactical', 'OTM Tactical', 'Boat Tail Target', 'Hybrid Target Mag-Length Ready (MLR)', 'Juggernaut OTM Tactical'],
   Barnes: ['VOR-TX Rifle', 'VOR-TX LR', 'VOR-TX Safari', 'VOR-TX RR', 'VOR-TX EURO', 'VOR-TX', 'Precision Match', 'Harvest Collection', 'Steward Collection', 'Reserve', 'Multi-Purpose', 'Pioneer', 'Suppressor Series'],
   'Sig Sauer': ['Elite Hunter Tipped', 'Elite Match Grade', 'Elite Copper Hunting'],
   Norma: ['Bondstrike', 'Oryx', 'Tipstrike', 'Ecostrike', 'Whitetail', 'Golden Target', 'ODIN'],
