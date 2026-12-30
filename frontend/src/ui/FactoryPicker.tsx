@@ -3,8 +3,7 @@ import { FACTORY_SKUS, factoryMakerList, type FactorySku } from '../catalog/fact
 
 /**
  * Search the collected factory ammunition list and fill the form from one box.
- * Covers the collected Federal, Hornady, Remington and Winchester rifle SKUs; anything not
- * listed can still be typed in by hand.
+ * Covers every collected rifle SKU; anything not listed can still be typed in by hand.
  */
 export function FactoryPicker({ onPick }: { onPick: (sku: FactorySku) => void }) {
   const [q, setQ] = useState('');
