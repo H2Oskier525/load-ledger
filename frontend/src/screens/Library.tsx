@@ -102,7 +102,7 @@ export default function Library() {
         <div className="results tall">{shownCat.slice(0, SHOW).map((i) => (
           <div key={i.key} className="result row"><span><b>{i.manufacturer}</b> {i.product_name}<span className="muted"> {catalogDetail(i)}</span></span>
             <button className="btn small" onClick={async () => { await addFromCatalog(i); setMsg(`Added ${i.manufacturer} ${i.product_name} to your components.`); }}>Add</button></div>))}</div>
-        <p className="muted small">{CATALOG_COUNTS.bullets} bullets · {CATALOG_COUNTS.powders} powders · {CATALOG_COUNTS.primers} primers · {CATALOG_COUNTS.cases} brass products, collected from maker catalogs and charts (Sierra, Hornady, Nosler, Speer, Barnes, Berger, Lapua, Hammer, Federal; Hodgdon burn-rate chart; CCI, Federal, Winchester, Remington; Hornady, Starline, Nosler, Lapua, Peterson, Alpha, Norma brass). Specs and BCs are as published; verify before relying on them. Missing something? Quick add it from Components.</p>
+        <p className="muted small">{CATALOG_COUNTS.bullets} bullets · {CATALOG_COUNTS.powders} powders · {CATALOG_COUNTS.primers} primers · {CATALOG_COUNTS.cases} brass products, collected from 15 brands per component type (including Sierra, Hornady, Nosler, Barnes, Berger, Lapua, Swift, Norma, Remington, Winchester and PPU bullets; Hodgdon, Alliant, Vihtavuori, ADI and Reload Swiss powders; CCI, Federal, Winchester, S&B, Ginex and PMC primers; Hornady, Starline, Lapua, Peterson, ADG, Gunwerks and PPU brass). Source notes for the latest additions are in docs/catalog-sources.md. Specs and BCs are as published; verify before relying on them. Missing something? Quick add it from Components.</p>
       </>}
       </>}
 

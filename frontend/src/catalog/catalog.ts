@@ -118,7 +118,7 @@ const PR: [string, string, string][] = [
 ];
 const primers: CatalogItem[] = PR.map(([m, n, sz]) => ({ key: `primer:${slug(m)}:${slug(n)}`, type: 'primer' as const, manufacturer: m, product_name: n, caliber_or_size: sz }));
 
-export const CASE_BRANDS = ['Lapua', 'Peterson', 'Alpha Munitions', 'Starline', 'Hornady', 'Norma', 'Nosler', 'Winchester', 'Federal', 'Remington', 'ADG', 'Gunwerks', 'Lake City', 'Mixed / range pickup'];
+export const CASE_BRANDS = ['Lapua', 'Peterson', 'Alpha Munitions', 'Starline', 'Hornady', 'Norma', 'Nosler', 'Winchester', 'Federal', 'Remington', 'ADG', 'Gunwerks', 'PPU', 'Lake City', 'Mixed / range pickup'];
 export const caseItem = (brand: string, cartridge: string): CatalogItem => ({ key: `case:${slug(brand)}:${slug(cartridge)}`, type: 'case', manufacturer: brand, product_name: `${cartridge} brass`, caliber_or_size: cartridge });
 
 import GEN from './generated.json';
