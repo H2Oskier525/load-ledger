@@ -1,11 +1,15 @@
-// Factory (boxed) rifle ammunition product lines, from each maker's site or current retail listings (Nov 2026).
-// Names only for most makers: bullet weight, box velocity and lot come from the user's box.
+// Factory (boxed) rifle ammunition product lines collected from each maker's catalog:
+// Sources: federalpremium.com/rifle, hornady.com/ammunition/rifle,
+// remington.com/rifle, winchester.com/Products/Ammunition/Rifle.
 import SKUS from './factory-skus.json';
 
 export interface FactorySku { brand: string; line: string; cartridge: string; bullet: string; weight_gr: number; velocity_fps: number; item: string }
-// Federal rifle ammunition, collected from federalpremium.com product listings in December 2026.
-// velocity_fps is the maker's published test-barrel figure, not a reading from your rifle.
+// Factory rifle ammunition from Federal, Hornady, Remington and Winchester, collected from each
+// maker's product listings in December 2026. velocity_fps is the maker's published test-barrel
+// figure, not a reading from your rifle.
 export const FACTORY_SKUS = SKUS as FactorySku[];
+export const FACTORY_MAKERS = [...new Set(FACTORY_SKUS.map((s) => s.brand))].sort();
+export const factoryMakerList = FACTORY_MAKERS.length > 1 ? `${FACTORY_MAKERS.slice(0, -1).join(', ')} and ${FACTORY_MAKERS[FACTORY_MAKERS.length - 1]}` : FACTORY_MAKERS[0];
 export const factorySkuName = (s: FactorySku) => `${s.brand} ${s.line} ${s.cartridge} ${s.weight_gr} gr`;
 export const skuById = (item?: string | null) => FACTORY_SKUS.find((s) => s.item === item);
 export const FACTORY_LINES: Record<string, string[]> = {
