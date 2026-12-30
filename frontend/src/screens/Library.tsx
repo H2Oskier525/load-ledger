@@ -3,7 +3,7 @@ import { useState } from 'react';
 import { useLiveQuery } from 'dexie-react-hooks';
 import { db, alive, save, remove, type LibraryNote } from '../data/db';
 import { useNavigate } from 'react-router-dom';
-import { FACTORY_LINES, FACTORY_BRANDS } from '../catalog/factory';
+import { FACTORY_SKUS } from '../catalog/factory';
 import { CATALOG_COUNTS, CARTRIDGES, searchCatalog, sameCartridge, type CatalogType } from '../catalog/catalog';
 import { addFromCatalog, CartridgeInput, catalogDetail } from '../ui/ComponentPicker';
 import { useSettings } from '../lib/settings';
@@ -48,7 +48,7 @@ export default function Library() {
   const [tab, setTab] = useState<Tab>('notes');
   const [q, setQ] = useState(''); const [cart, setCart] = useState<string>();
   const [ctype, setCtype] = useState<CatalogType | 'ammo'>('bullet');
-  const [maker, setMaker] = useState('');
+  const [acart, setAcart] = useState<string>();
   const nav = useNavigate();
   const [cf, setCf] = useState<CatFilter>({});
   const [edit, setEdit] = useState<Partial<LibraryNote> | null>(null);
@@ -61,7 +61,7 @@ export default function Library() {
   const dia = CARTRIDGES.find((c) => c.name === cart)?.bullet_dia;
   const found = tab === 'components' && ctype !== 'ammo' ? searchCatalog(ctype, q, { diameter: ctype === 'bullet' ? dia : undefined, cartridge: cart, limit: 100000 }) : [];
   const shownCat = ctype === 'ammo' ? [] : sortCatalog(ctype, found.filter((i) => catalogMatch(ctype, i, cf)), cf.sort);
-  const ammo = FACTORY_BRANDS.filter((b) => !maker || b === maker).flatMap((b) => FACTORY_LINES[b].map((l) => [b, l] as const)).filter(([b, l]) => words.every((w) => `${b} ${l}`.toLowerCase().includes(w)));
+  const ammo = FACTORY_SKUS.filter((a) => (!acart || sameCartridge(a.cartridge, acart)) && words.every((w) => `${a.brand} ${a.line} ${a.cartridge} ${a.bullet} ${a.weight_gr} ${a.item}`.toLowerCase().includes(w)));
   return (
     <div className="stack">
       <h2>Library</h2>
@@ -87,11 +87,12 @@ export default function Library() {
       {tab === 'components' && libOn && <>
         <div className="seg small">{(['bullet', 'powder', 'primer', 'case', 'ammo'] as const).map((t) => <button key={t} className={ctype === t ? 'on' : ''} onClick={() => { setCtype(t); setCf({}); }}>{t === 'case' ? 'Brass' : t === 'ammo' ? 'Factory ammo' : t[0].toUpperCase() + t.slice(1) + 's'}</button>)}</div>
         {ctype === 'ammo' ? <>
-        <p className="muted small">Boxed ammunition product lines. Tap Use to record a box you bought, then shoot strings with it to check velocity and groups in your rifle.</p>
-        <div className="grid2"><input placeholder="Search…" value={q} onChange={(e) => setQ(e.target.value)} /><select value={maker} onChange={(e) => setMaker(e.target.value)}><option value="">All makers</option>{FACTORY_BRANDS.map((b) => <option key={b}>{b}</option>)}</select></div>
-        <p className="muted small">{ammo.length} product {ammo.length === 1 ? 'line' : 'lines'}</p>
-        <div className="results tall">{ammo.map(([b, l]) => <div key={b + l} className="result row"><span><b>{b}</b> {l}</span><button className="btn small" onClick={() => nav(`/loads?factory=${encodeURIComponent(`${b}|${l}`)}`)}>Use</button></div>)}</div>
-        <p className="muted small">Product lines from the makers' ammunition pages (Hornady, Federal, Winchester, Remington, Nosler, Berger, Barnes, Sig Sauer, Norma, Black Hills, Lapua). Not listed? Add it from Build › Loads › Factory ammo and type it in.</p>
+        <p className="muted small">Boxed rifle ammunition with the maker's published bullet, weight and muzzle velocity. Tap Use to record a box you bought, then shoot strings with it to check velocity and groups in your rifle.</p>
+        <div className="grid2"><input placeholder="Search cartridge or item…" value={q} onChange={(e) => setQ(e.target.value)} /><CartridgeInput value={acart} onChange={setAcart} /></div>
+        <p className="muted small">Showing {Math.min(ammo.length, SHOW)} of {ammo.length} {ammo.length === 1 ? 'load' : 'loads'}{ammo.length > SHOW ? '. Search or pick a cartridge to narrow it down.' : '.'}</p>
+        <div className="results tall">{ammo.slice(0, SHOW).map((a) => <div key={a.item} className="result row"><span><b>{a.line}</b><div className="muted small">{a.cartridge} · {a.weight_gr} gr {a.bullet} · {a.velocity_fps} fps · #{a.item}</div></span><button className="btn small" onClick={() => nav(`/loads?sku=${encodeURIComponent(a.item)}`)}>Use</button></div>)}</div>
+        {!ammo.length && <p className="muted">No factory loads match.</p>}
+        <p className="muted small">Federal rifle ammunition, {FACTORY_SKUS.length} loads collected December 2026. Velocity is the maker's test-barrel figure, not your rifle. Not listed? Add it from Build › Loads › Factory ammo and type it in.</p>
         </> : <>
         <div className="grid2"><input placeholder="Search…" value={q} onChange={(e) => setQ(e.target.value)} />{(ctype === 'bullet' || ctype === 'case') && <CartridgeInput value={cart} onChange={setCart} />}</div>
         <CatalogFilters type={ctype} items={found} f={cf} setF={setCf} />

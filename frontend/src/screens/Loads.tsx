@@ -3,13 +3,14 @@ import { ask } from '../ui/Dialog';
 import { BuildNav } from './Build';
 import { useEffect, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
-import { FACTORY_LINES, FACTORY_BRANDS, factoryName } from '../catalog/factory';
+import { FACTORY_LINES, FACTORY_BRANDS, factoryName, factorySkuName, skuById } from '../catalog/factory';
 import { useLiveQuery } from 'dexie-react-hooks';
 import { db, alive, save, remove, type LoadRecipe } from '../data/db';
 import { ComponentField, CartridgeInput, componentLabel } from '../ui/ComponentPicker';
 import { canonicalCartridge, cartridgeDiameter } from '../catalog/catalog';
 import { useSettings, useDetail } from '../lib/settings';
 import { ViewSwitch } from '../ui/ViewSwitch';
+import { FactoryPicker } from '../ui/FactoryPicker';
 import { useListSearch, isSample, SOURCE, opts } from '../ui/ListSearch';
 
 const NUMS: [keyof LoadRecipe, string, 'essential' | 'expanded' | 'full'][] = [
@@ -55,6 +56,7 @@ function FactoryForm({ initial, onDone }: { initial: Partial<LoadRecipe>; onDone
     <form className="form" onSubmit={async (e) => { e.preventDefault(); await save('load_recipes', { ...v, is_factory: true, cartridge: canonicalCartridge(v.cartridge), name: v.name?.trim() || factoryName(v, bulletName) }); onDone(); }}>
       <h2>{v.id ? 'Edit factory ammo' : 'Add factory ammo'}</h2>
       <p className="muted small">Boxed ammunition you bought. Shoot strings with it like any load to check its velocity and groups in your rifle.</p>
+      <FactoryPicker onPick={(sku) => set({ ammo_brand: sku.brand, ammo_product: sku.line, cartridge: canonicalCartridge(sku.cartridge), box_velocity_fps: sku.velocity_fps, name: factorySkuName(sku) })} />
       <label className="field"><span>Brand *</span><input required list="ammo-brands" value={v.ammo_brand || ''} placeholder="e.g. Hornady" onChange={(e) => set({ ammo_brand: e.target.value })} /></label>
       <datalist id="ammo-brands">{FACTORY_BRANDS.map((b) => <option key={b} value={b} />)}</datalist>
       <label className="field"><span>Product line *</span><input required list="ammo-lines" value={v.ammo_product || ''} placeholder={lines[0] ? `e.g. ${lines[0]}` : 'e.g. Precision Hunter'} onChange={(e) => set({ ammo_product: e.target.value })} /></label>
@@ -112,7 +114,16 @@ export default function Loads() {
   const comps = alive(useLiveQuery(() => db.components.toArray()));
   const [edit, setEdit] = useState<Partial<LoadRecipe> | null>(null);
   const [params, setParams] = useSearchParams();
-  useEffect(() => { const f = params.get('factory'); if (f !== null) { const [ammo_brand, ammo_product] = f.split('|'); setEdit({ is_factory: true, ammo_brand: ammo_brand || undefined, ammo_product: ammo_product || undefined }); setParams({}, { replace: true }); } }, [params]);
+  useEffect(() => {
+    const sku = skuById(params.get('sku'));
+    if (sku) {
+      setEdit({ is_factory: true, ammo_brand: sku.brand, ammo_product: sku.line, cartridge: canonicalCartridge(sku.cartridge), box_velocity_fps: sku.velocity_fps, name: factorySkuName(sku) });
+      setParams({}, { replace: true });
+      return;
+    }
+    const f = params.get('factory');
+    if (f !== null) { const [ammo_brand, ammo_product] = f.split('|'); setEdit({ is_factory: true, ammo_brand: ammo_brand || undefined, ammo_product: ammo_product || undefined }); setParams({}, { replace: true }); }
+  }, [params]);
   const c0 = (id?: string) => componentLabel(comps.find((x) => x.id === id));
   const search = useListSearch('Search loads, cartridge, powder, bullet…', [
     { key: 'kind', label: 'Type', options: [{ value: 'hand', label: 'Handloads' }, { value: 'factory', label: 'Factory ammo' }].filter((o) => rows.some((r) => (r.is_factory ? 'factory' : 'hand') === o.value)) },
