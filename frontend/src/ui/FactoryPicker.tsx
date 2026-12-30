@@ -1,9 +1,10 @@
 import { useMemo, useState } from 'react';
-import { FACTORY_SKUS, type FactorySku } from '../catalog/factory';
+import { FACTORY_SKUS, factoryMakerList, type FactorySku } from '../catalog/factory';
 
 /**
  * Search the collected factory ammunition list and fill the form from one box.
- * Only Federal rifle SKUs so far; anything not listed can still be typed in by hand.
+ * Covers the collected Federal, Hornady, Remington and Winchester rifle SKUs; anything not
+ * listed can still be typed in by hand.
  */
 export function FactoryPicker({ onPick }: { onPick: (sku: FactorySku) => void }) {
   const [q, setQ] = useState('');
@@ -20,7 +21,7 @@ export function FactoryPicker({ onPick }: { onPick: (sku: FactorySku) => void })
       <label className="field"><span>Find the box (optional)</span>
         <input value={q} placeholder="Cartridge, bullet, item number…" onChange={(e) => setQ(e.target.value)} />
       </label>
-      <p className="muted small">{FACTORY_SKUS.length} Federal rifle loads with published velocity. Pick one to fill in the fields below.</p>
+      <p className="muted small">{FACTORY_SKUS.length.toLocaleString()} rifle loads from {factoryMakerList} with published velocity. Pick one to fill in the fields below.</p>
       {q && !hits.length && <p className="muted small">No match. Type the box details in below instead.</p>}
       {hits.map((s) => (
         <div key={s.item} className="card cardrow">
