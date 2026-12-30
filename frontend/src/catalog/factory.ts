@@ -1,11 +1,12 @@
 // Factory (boxed) rifle ammunition product lines collected from each maker's catalog:
 // Sources: federalpremium.com/rifle, hornady.com/ammunition/rifle,
-// remington.com/rifle, winchester.com/Products/Ammunition/Rifle.
+// remington.com/rifle, winchester.com/Products/Ammunition/Rifle,
+// barnesbullets.com/ammunition and the Barnes master ballistics chart.
 import SKUS from './factory-skus.json';
 
 export interface FactorySku { brand: string; line: string; cartridge: string; bullet: string; weight_gr: number; velocity_fps: number; item: string }
-// Factory rifle ammunition from Federal, Hornady, Remington and Winchester, collected from each
-// maker's product listings in December 2026. velocity_fps is the maker's published test-barrel
+// Factory rifle ammunition from Barnes, Federal, Hornady, Remington and Winchester, collected from
+// each maker's product listings in December 2026. velocity_fps is the maker's published test-barrel
 // figure, not a reading from your rifle.
 export const FACTORY_SKUS = SKUS as FactorySku[];
 export const FACTORY_MAKERS = [...new Set(FACTORY_SKUS.map((s) => s.brand))].sort();
@@ -19,7 +20,7 @@ export const FACTORY_LINES: Record<string, string[]> = {
   Remington: ['Core-Lokt', 'Core-Lokt Tipped', 'Premier Match', 'UMC'],
   Nosler: ['Trophy Grade', 'Trophy Grade Long Range', 'Match Grade', 'Ballistic Tip Hunting', 'Expansion Tip', 'Varmageddon', 'NoslerCustom'],
   Berger: ['Elite Hunter', 'Long Range Hybrid Target', 'Hybrid Target'],
-  Barnes: ['VOR-TX', 'VOR-TX LR', 'VOR-TX Safari', 'Precision Match', 'Suppressor Series'],
+  Barnes: ['VOR-TX Rifle', 'VOR-TX LR', 'VOR-TX Safari', 'VOR-TX RR', 'VOR-TX EURO', 'VOR-TX', 'Precision Match', 'Harvest Collection', 'Steward Collection', 'Reserve', 'Multi-Purpose', 'Pioneer', 'Suppressor Series'],
   'Sig Sauer': ['Elite Hunter Tipped', 'Elite Match Grade', 'Elite Copper Hunting'],
   Norma: ['Bondstrike', 'Oryx', 'Tipstrike', 'Ecostrike', 'Whitetail', 'Golden Target', 'ODIN'],
   'Black Hills': ['Black Hills Gold', 'Match', 'Honey Badger'],
