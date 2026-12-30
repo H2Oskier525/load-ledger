@@ -7,6 +7,27 @@ const listeners = new Set<(s: SyncState) => void>();
 const emit = (patch: Partial<SyncState>) => { state = { ...state, ...patch }; listeners.forEach((l) => l(state)); };
 export const onSync = (fn: (s: SyncState) => void) => { listeners.add(fn); fn(state); return () => { listeners.delete(fn); }; };
 
+// Numeric columns by table. Older records and some database columns come back as text;
+// storing them as numbers keeps totals, sorting and formatting right on every screen.
+const NUMERIC: Record<string, string[]> = {
+  rifles: ['barrel_length_inches', 'barrel_round_count'],
+  components: ['weight_grains', 'bullet_diameter_inches'],
+  component_lots: ['quantity', 'times_fired', 'last_annealed_after', 'retire_after'],
+  load_recipes: ['box_velocity_fps', 'box_barrel_inches', 'powder_charge_grains', 'cartridge_overall_length_inches', 'base_to_ogive_inches', 'bullet_jump_inches', 'case_firing_count', 'neck_tension_inches', 'trim_length_inches'],
+  firing_strings: ['target_distance_yards', 'group_size_inches', 'vertical_spread_inches', 'horizontal_spread_inches'],
+  shots: ['muzzle_velocity_fps'],
+  environmental_snapshots: ['temperature_f', 'relative_humidity_percent', 'station_pressure_inhg', 'density_altitude_ft', 'wind_speed_mph', 'wind_direction_degrees'],
+};
+const numeric = (table: string, row: Record<string, any>) => {
+  for (const k of NUMERIC[table] || []) {
+    const v = row[k];
+    if (v === undefined || v === null || v === '') continue;
+    const n = typeof v === 'number' ? v : Number(v);
+    if (Number.isFinite(n)) row[k] = n;
+  }
+  return row;
+};
+
 export async function pendingCount() {
   let n = 0;
   for (const t of TABLES) n += await db.table(t).where('_dirty').equals(1).count();
@@ -27,7 +48,7 @@ export async function syncNow() {
     const headers = { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` };
     // 1. push local changes
     const changes: Record<string, unknown[]> = {};
-    for (const t of TABLES) changes[t] = await db.table(t).where('_dirty').equals(1).toArray();
+    for (const t of TABLES) changes[t] = (await db.table(t).where('_dirty').equals(1).toArray()).map((r: any) => numeric(t, r));
     if (pending) {
       const r = await fetch(`${API_URL}/api/sync/push`, { method: 'POST', headers, body: JSON.stringify({ changes }) });
       if (!r.ok) throw new Error((await r.json().catch(() => ({}))).error || `Push failed (${r.status})`);
@@ -48,7 +69,7 @@ export async function syncNow() {
       for (const t of TABLES) for (const row of body.changes[t] || []) {
         const cur = await db.table(t).get(row.id);
         if (cur?._dirty && cur.updated_at > row.updated_at) continue; // local edit is newer
-        await db.table(t).put({ ...row, _dirty: 0 });
+        await db.table(t).put(numeric(t, { ...row, _dirty: 0 }));
       }
       await db.meta.put({ key: 'lastPull', value: body.serverTime });
     });
