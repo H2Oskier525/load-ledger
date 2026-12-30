@@ -3,7 +3,7 @@ import { useState } from 'react';
 import { useLiveQuery } from 'dexie-react-hooks';
 import { db, alive, save, remove, type LibraryNote } from '../data/db';
 import { useNavigate } from 'react-router-dom';
-import { FACTORY_SKUS, factoryMakerList } from '../catalog/factory';
+import { FACTORY_SKUS, factoryMakerList, factorySkuKey } from '../catalog/factory';
 import { CATALOG_COUNTS, CARTRIDGES, searchCatalog, sameCartridge, type CatalogType } from '../catalog/catalog';
 import { addFromCatalog, CartridgeInput, catalogDetail } from '../ui/ComponentPicker';
 import { useSettings } from '../lib/settings';
@@ -90,7 +90,7 @@ export default function Library() {
         <p className="muted small">Boxed rifle ammunition with the maker's published bullet, weight and muzzle velocity. Tap Use to record a box you bought, then shoot strings with it to check velocity and groups in your rifle.</p>
         <div className="grid2"><input placeholder="Search cartridge or item…" value={q} onChange={(e) => setQ(e.target.value)} /><CartridgeInput value={acart} onChange={setAcart} /></div>
         <p className="muted small">Showing {Math.min(ammo.length, SHOW)} of {ammo.length} {ammo.length === 1 ? 'load' : 'loads'}{ammo.length > SHOW ? '. Search or pick a cartridge to narrow it down.' : '.'}</p>
-        <div className="results tall">{ammo.slice(0, SHOW).map((a) => <div key={a.item} className="result row"><span><b>{a.line}</b><div className="muted small">{a.cartridge} · {a.weight_gr} gr {a.bullet} · {a.velocity_fps} fps · #{a.item}</div></span><button className="btn small" onClick={() => nav(`/loads?sku=${encodeURIComponent(a.item)}`)}>Use</button></div>)}</div>
+        <div className="results tall">{ammo.slice(0, SHOW).map((a) => <div key={factorySkuKey(a)} className="result row"><span><b>{a.brand} {a.line}</b><div className="muted small">{a.cartridge} · {a.weight_gr} gr {a.bullet} · {a.velocity_fps} fps · #{a.item}</div></span><button className="btn small" onClick={() => nav(`/loads?sku=${encodeURIComponent(factorySkuKey(a))}`)}>Use</button></div>)}</div>
         {!ammo.length && <p className="muted">No factory loads match.</p>}
         <p className="muted small">Factory rifle ammunition from {factoryMakerList}, {FACTORY_SKUS.length.toLocaleString()} loads collected December 2026. Velocity is the maker's test-barrel figure, not your rifle. Not listed? Add it from Build › Loads › Factory ammo and type it in.</p>
         </> : <>

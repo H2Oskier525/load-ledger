@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { FACTORY_SKUS, factoryMakerList, type FactorySku } from '../catalog/factory';
+import { FACTORY_SKUS, factoryMakerList, factorySkuKey, type FactorySku } from '../catalog/factory';
 
 /**
  * Search the collected factory ammunition list and fill the form from one box.
@@ -23,9 +23,9 @@ export function FactoryPicker({ onPick }: { onPick: (sku: FactorySku) => void })
       <p className="muted small">{FACTORY_SKUS.length.toLocaleString()} rifle loads from {factoryMakerList} with published velocity. Pick one to fill in the fields below.</p>
       {q && !hits.length && <p className="muted small">No match. Type the box details in below instead.</p>}
       {hits.map((s) => (
-        <div key={s.item} className="card cardrow">
+        <div key={factorySkuKey(s)} className="card cardrow">
           <div className="grow">
-            <div><b>{s.line}</b> <span className="muted small">{s.cartridge}</span></div>
+            <div><b>{s.brand} {s.line}</b> <span className="muted small">{s.cartridge}</span></div>
             <div className="muted small">{s.weight_gr} gr {s.bullet} · {s.velocity_fps} fps · #{s.item}</div>
           </div>
           <button type="button" className="btn small primary" onClick={() => {
